@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0](https://github.com/allodium-co/contract/compare/v0.4.0...v0.5.0) (2026-11-29)
+
+
+### Features
+
+* **agentpb:** unattributed compute pod count on usage reports ([433d07f](https://github.com/allodium-co/contract/commit/433d07fd57cc397ebca34a868f412516fa7f296a))
+* **agentpb:** unattributed compute pod count on usage reports ([733859d](https://github.com/allodium-co/contract/commit/733859dee4121410898e059602382b99163f5572))
+
 ## [0.4.0](https://github.com/allodium-co/contract/compare/v0.3.0...v0.4.0) (2026-11-29)
 
 
