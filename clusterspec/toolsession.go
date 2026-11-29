@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // ToolSessionHostPrefix is the leftmost part of a session's public hostname:
@@ -22,6 +23,21 @@ const (
 	// maxOwnerSubLen is the OpenID Connect limit on a subject identifier.
 	maxOwnerSubLen = 255
 )
+
+// The data plane stops a tool session after IdleTimeoutMins without activity,
+// clamped to MinToolSessionIdleTimeoutMins..MaxToolSessionIdleTimeoutMins.
+// Zero, which is also what a control plane that predates the field sends,
+// means DefaultToolSessionIdleTimeoutMins, so a session is never left to run
+// forever.
+const (
+	MinToolSessionIdleTimeoutMins     = 15
+	MaxToolSessionIdleTimeoutMins     = 480
+	DefaultToolSessionIdleTimeoutMins = 60
+)
+
+// ToolSessionReasonIdle is the ToolSessionStatus.Reason of a session the data
+// plane stopped because it was idle for its timeout.
+const ToolSessionReasonIdle = "idle"
 
 var (
 	dnsLabelPattern     = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`)
@@ -48,6 +64,22 @@ type ToolSessionSpec struct {
 	// DesiredPhase is PhaseRunning or PhaseStopped. A stopped session keeps
 	// the user's storage and releases its compute.
 	DesiredPhase Phase `json:"desiredPhase"`
+	// IdleTimeoutMins is how many minutes the session may go without activity
+	// before the data plane stops it. The data plane clamps it to 15-480 and
+	// reads 0 as the default, 60; IdleTimeout applies both rules. The control
+	// plane always sends a value in that range.
+	IdleTimeoutMins int32 `json:"idleTimeoutMins,omitempty"`
+}
+
+// IdleTimeout is IdleTimeoutMins as a duration, with the default and the clamp
+// applied.
+func (s ToolSessionSpec) IdleTimeout() time.Duration {
+	mins := s.IdleTimeoutMins
+	if mins == 0 {
+		mins = DefaultToolSessionIdleTimeoutMins
+	}
+	mins = max(MinToolSessionIdleTimeoutMins, min(mins, MaxToolSessionIdleTimeoutMins))
+	return time.Duration(mins) * time.Minute
 }
 
 // Validate rejects a session the agent must not build Kubernetes objects from.

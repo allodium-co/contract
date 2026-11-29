@@ -84,11 +84,15 @@ message SparkClusterSpec {
 // a repository URL, an image reference or any notebook content. The data plane
 // resolves tool and size against its own catalog, which pins each tool's image.
 message ToolSessionSpec {
-  string id            = 1; // lowercase RFC 1123 label, 26-61 chars; served at t-<id>.<domain>
-  string owner_sub     = 2; // the owner's IdP subject
-  string tool          = 3; // key into the data plane's tool catalog, e.g. "marimo"
-  string size          = 4; // key into the catalog's sizes for tool
-  string desired_phase = 5; // running | stopped
+  string id                = 1; // lowercase RFC 1123 label, 26-61 chars; served at t-<id>.<domain>
+  string owner_sub         = 2; // the owner's IdP subject
+  string tool              = 3; // key into the data plane's tool catalog, e.g. "marimo"
+  string size              = 4; // key into the catalog's sizes for tool
+  string desired_phase     = 5; // running | stopped
+  // Minutes without activity before the data plane stops the session. The data
+  // plane clamps it to 15-480 and reads 0 as the default, 60, so a missing
+  // field never means "never stop". The control plane always sends 15-480.
+  int32  idle_timeout_mins = 6;
 }
 
 // ObservedClusterStatus is the observed compute state (Go:
@@ -113,6 +117,7 @@ message ToolSessionStatus {
   string id      = 1;
   string phase   = 2; // stopped | starting | running | error
   string message = 3; // never notebook content or tool output
+  string reason  = 4; // empty, or "idle" when the data plane stopped an idle session; never notebook content or tool output
 }
 
 enum CommandType {

@@ -49,18 +49,20 @@ func DesiredFrame() *agentpb.AgentMessage {
 		}},
 		ToolSessions: []clusterspec.ToolSessionSpec{
 			{
-				ID:           "k5cq3ucoi4mxvwcbbq7rsgfz3e",
-				OwnerSub:     "f3b1c2d4-5e6f-4a1b-8c9d-0e1f2a3b4c5d",
-				Tool:         "marimo",
-				Size:         "small",
-				DesiredPhase: clusterspec.PhaseRunning,
+				ID:              "k5cq3ucoi4mxvwcbbq7rsgfz3e",
+				OwnerSub:        "f3b1c2d4-5e6f-4a1b-8c9d-0e1f2a3b4c5d",
+				Tool:            "marimo",
+				Size:            "small",
+				DesiredPhase:    clusterspec.PhaseRunning,
+				IdleTimeoutMins: 120,
 			},
 			{
-				ID:           "q2w7nb4xk3ldyh6ru5vapzeoti",
-				OwnerSub:     "f3b1c2d4-5e6f-4a1b-8c9d-0e1f2a3b4c5d",
-				Tool:         "marimo",
-				Size:         "medium",
-				DesiredPhase: clusterspec.PhaseStopped,
+				ID:              "q2w7nb4xk3ldyh6ru5vapzeoti",
+				OwnerSub:        "f3b1c2d4-5e6f-4a1b-8c9d-0e1f2a3b4c5d",
+				Tool:            "marimo",
+				Size:            "medium",
+				DesiredPhase:    clusterspec.PhaseStopped,
+				IdleTimeoutMins: 60,
 			},
 		},
 	}}
@@ -77,8 +79,8 @@ func StatusFrame() *agentpb.AgentMessage {
 }
 
 // ObservedFrame is an agent-to-control-plane frame carrying full observed
-// state: a running warehouse, a starting Spark cluster, and two tool sessions,
-// one running and one failed.
+// state: a running warehouse, a starting Spark cluster, and three tool
+// sessions: one running, one failed and one the agent stopped for idleness.
 func ObservedFrame() *agentpb.AgentMessage {
 	return &agentpb.AgentMessage{Observed: &clusterspec.ClusterStatus{
 		Warehouses: []clusterspec.WarehouseStatus{
@@ -90,6 +92,7 @@ func ObservedFrame() *agentpb.AgentMessage {
 		ToolSessions: []clusterspec.ToolSessionStatus{
 			{ID: "k5cq3ucoi4mxvwcbbq7rsgfz3e", Phase: clusterspec.PhaseRunning, Message: "ready"},
 			{ID: "q2w7nb4xk3ldyh6ru5vapzeoti", Phase: clusterspec.PhaseError, Message: `unknown size "huge" for tool "marimo"`},
+			{ID: "m3rhyt6pwz2jxk4ocv5ehalqnu", Phase: clusterspec.PhaseStopped, Message: "stopped after 60 minutes idle", Reason: clusterspec.ToolSessionReasonIdle},
 		},
 		LastReconcileTime: "2026-11-26T10:00:00Z",
 		AgentVersion:      "0.4.0",

@@ -1,10 +1,12 @@
 package clusterspec_test
 
 import (
+	"encoding/json"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/allodium-co/contract/clusterspec"
 )
@@ -28,6 +30,10 @@ func TestToolSessionSpecValidateAccepts(t *testing.T) {
 		"longest sub":      func(s *clusterspec.ToolSessionSpec) { s.OwnerSub = strings.Repeat("x", 255) },
 		"sub with symbols": func(s *clusterspec.ToolSessionSpec) { s.OwnerSub = "auth0|5f7c8ec7c33c6c004bbafe82" },
 		"hyphenated size":  func(s *clusterspec.ToolSessionSpec) { s.Size = "gpu-large" },
+		"idle timeout":     func(s *clusterspec.ToolSessionSpec) { s.IdleTimeoutMins = 120 },
+		"out-of-range idle timeout": func(s *clusterspec.ToolSessionSpec) {
+			s.IdleTimeoutMins = clusterspec.MaxToolSessionIdleTimeoutMins + 1
+		},
 	}
 	for name, mutate := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -99,8 +105,8 @@ func TestToolSessionWireFieldsAreOnlyShapeAndIdentity(t *testing.T) {
 		typ  reflect.Type
 		want []string
 	}{
-		{reflect.TypeFor[clusterspec.ToolSessionSpec](), []string{"desiredPhase", "id", "ownerSub", "size", "tool"}},
-		{reflect.TypeFor[clusterspec.ToolSessionStatus](), []string{"id", "message", "phase"}},
+		{reflect.TypeFor[clusterspec.ToolSessionSpec](), []string{"desiredPhase", "id", "idleTimeoutMins", "ownerSub", "size", "tool"}},
+		{reflect.TypeFor[clusterspec.ToolSessionStatus](), []string{"id", "message", "phase", "reason"}},
 	}
 	for _, tc := range cases {
 		var got []string
@@ -112,5 +118,65 @@ func TestToolSessionWireFieldsAreOnlyShapeAndIdentity(t *testing.T) {
 		if !slices.Equal(got, tc.want) {
 			t.Errorf("%s wire fields = %v, want %v", tc.typ.Name(), got, tc.want)
 		}
+	}
+}
+
+func TestToolSessionIdleTimeout(t *testing.T) {
+	cases := map[string]struct {
+		mins int32
+		want time.Duration
+	}{
+		"unset is the default": {0, 60 * time.Minute},
+		"in range":             {120, 120 * time.Minute},
+		"minimum":              {15, 15 * time.Minute},
+		"maximum":              {480, 480 * time.Minute},
+		"below the minimum":    {1, 15 * time.Minute},
+		"negative":             {-30, 15 * time.Minute},
+		"above the maximum":    {481, 480 * time.Minute},
+		"far above":            {1 << 30, 480 * time.Minute},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			s := validToolSession()
+			s.IdleTimeoutMins = tc.mins
+			if got := s.IdleTimeout(); got != tc.want {
+				t.Errorf("IdleTimeout() with %d minutes = %v, want %v", tc.mins, got, tc.want)
+			}
+		})
+	}
+}
+
+// A control plane that predates the idle timeout sends no field, and the
+// session must still stop after the default.
+func TestToolSessionWithoutIdleTimeoutStopsAfterDefault(t *testing.T) {
+	raw := `{"id":"k5cq3ucoi4mxvwcbbq7rsgfz3e","ownerSub":"sub","tool":"marimo","size":"small","desiredPhase":"running"}`
+	var s clusterspec.ToolSessionSpec
+	if err := json.Unmarshal([]byte(raw), &s); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := s.IdleTimeout(), clusterspec.DefaultToolSessionIdleTimeoutMins*time.Minute; got != want {
+		t.Errorf("IdleTimeout() = %v, want %v", got, want)
+	}
+}
+
+// Empty values stay off the wire, so a frame without them looks as it did
+// before the fields existed.
+func TestToolSessionIdleFieldsOmittedWhenEmpty(t *testing.T) {
+	cases := map[string]any{
+		"spec":   validToolSession(),
+		"status": clusterspec.ToolSessionStatus{ID: "k5cq3ucoi4mxvwcbbq7rsgfz3e", Phase: clusterspec.PhaseRunning},
+	}
+	for name, v := range cases {
+		t.Run(name, func(t *testing.T) {
+			b, err := json.Marshal(v)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, key := range []string{"idleTimeoutMins", "reason"} {
+				if strings.Contains(string(b), `"`+key+`"`) {
+					t.Errorf("%s encodes %q when empty: %s", name, key, b)
+				}
+			}
+		})
 	}
 }

@@ -20,9 +20,9 @@ var builders = []struct {
 	build  func() *agentpb.AgentMessage
 	golden string
 }{
-	{"DesiredFrame", agentpbtest.DesiredFrame, "agentmessage_desired_schema2.json"},
+	{"DesiredFrame", agentpbtest.DesiredFrame, "agentmessage_desired_schema3.json"},
 	{"StatusFrame", agentpbtest.StatusFrame, "agentmessage_status.json"},
-	{"ObservedFrame", agentpbtest.ObservedFrame, "agentmessage_observed_schema2.json"},
+	{"ObservedFrame", agentpbtest.ObservedFrame, "agentmessage_observed_schema3.json"},
 	{"UsageFrame", agentpbtest.UsageFrame, "agentmessage_usage.json"},
 }
 

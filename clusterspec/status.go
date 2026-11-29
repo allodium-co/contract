@@ -70,4 +70,8 @@ type ToolSessionStatus struct {
 	ID      string `json:"id"`
 	Phase   Phase  `json:"phase,omitempty"`
 	Message string `json:"message,omitempty"`
+	// Reason says why the data plane stopped the session on its own: empty, or
+	// ToolSessionReasonIdle when the session was idle for its timeout. It is a
+	// fixed code, never notebook content or tool output.
+	Reason string `json:"reason,omitempty"`
 }
