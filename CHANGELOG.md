@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0](https://github.com/allodium-co/contract/compare/v0.3.0...v0.4.0) (2026-11-29)
+
+
+### Features
+
+* **clusterspec:** tool session idle timeout and idle stop reason ([ca276a5](https://github.com/allodium-co/contract/commit/ca276a5dab15ba2c4c42ffd02f37bd6f2640cd16))
+* **clusterspec:** tool session idle timeout and idle stop reason ([8512291](https://github.com/allodium-co/contract/commit/851229183b0db7f74ed1eba6cd5b276bbbb025f5))
+
 ## [0.3.0](https://github.com/allodium-co/contract/compare/v0.2.0...v0.3.0) (2026-11-27)
 
 
