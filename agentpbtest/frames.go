@@ -100,7 +100,7 @@ func ObservedFrame() *agentpb.AgentMessage {
 }
 
 // UsageFrame is an agent-to-control-plane usage sample: a Trino coordinator's
-// CPU and memory, and GPU workers with a SKU.
+// CPU and memory, GPU workers with a SKU, and an unattributed pod.
 func UsageFrame() *agentpb.AgentMessage {
 	return &agentpb.AgentMessage{Usage: &agentpb.UsageReport{
 		SampleID:     "s-1",
@@ -128,6 +128,7 @@ func UsageFrame() *agentpb.AgentMessage {
 				},
 			},
 		},
+		UnattributedPods: 1,
 	}}
 }
 

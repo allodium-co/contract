@@ -23,7 +23,7 @@ var builders = []struct {
 	{"DesiredFrame", agentpbtest.DesiredFrame, "agentmessage_desired_schema3.json"},
 	{"StatusFrame", agentpbtest.StatusFrame, "agentmessage_status.json"},
 	{"ObservedFrame", agentpbtest.ObservedFrame, "agentmessage_observed_schema3.json"},
-	{"UsageFrame", agentpbtest.UsageFrame, "agentmessage_usage.json"},
+	{"UsageFrame", agentpbtest.UsageFrame, "agentmessage_usage_schema4.json"},
 }
 
 // testCtx bounds every wait in these tests, so a fake that never delivers
