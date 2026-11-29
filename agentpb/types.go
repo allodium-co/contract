@@ -49,6 +49,13 @@ type UsageReport struct {
 	ObservedAt   time.Time       `json:"observed_at"`
 	IntervalSecs int             `json:"interval_secs"`
 	Workloads    []WorkloadUsage `json:"workloads,omitempty"`
+	// UnattributedPods is the number of running compute pods the agent could not
+	// attribute to any workload, such as a Spark executor with no owner or a
+	// foreign owner. They are never billed, so the count is expected to be zero;
+	// it is carried so the control plane can alert when it is not, rather than
+	// leaving it in agent logs nobody watches. A count only: never pod names,
+	// labels or owners. An agent that predates the field reads as zero.
+	UnattributedPods int `json:"unattributed_pods,omitempty"`
 }
 
 // WorkloadUsage is the usage of one running workload (a Trino warehouse or Spark
