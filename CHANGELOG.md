@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.2](https://github.com/allodium-co/contract/compare/v0.5.1...v0.5.2) (2026-11-30)
+
+
+### Bug Fixes
+
+* **clusterspec:** refuse packages that are not Maven coordinates ([4e4b08c](https://github.com/allodium-co/contract/commit/4e4b08c96cc5865db8ebd56e6ad66eac2d429923))
+* **clusterspec:** refuse packages that are not Maven coordinates ([a98bda0](https://github.com/allodium-co/contract/commit/a98bda0ce69bd98701a6cb325d602bb462c7a7de))
+
 ## [0.5.1](https://github.com/allodium-co/contract/compare/v0.5.0...v0.5.1) (2026-11-30)
 
 
