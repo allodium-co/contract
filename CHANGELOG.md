@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.0](https://github.com/allodium-co/contract/compare/v0.5.2...v0.6.0) (2026-11-30)
+
+
+### Features
+
+* **agentpb:** usage ack from the control plane to the agent ([a190bc6](https://github.com/allodium-co/contract/commit/a190bc619880acdf8415c0e4cc84512eb9e86fab))
+* **agentpb:** usage ack from the control plane to the agent ([cc4d416](https://github.com/allodium-co/contract/commit/cc4d4162e51301758f30e1f82ee0fa8642ae9ce3))
+
 ## [0.5.2](https://github.com/allodium-co/contract/compare/v0.5.1...v0.5.2) (2026-11-30)
 
 
