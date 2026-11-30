@@ -21,6 +21,19 @@ type AgentMessage struct {
 	// on (re)connect; last-wins.
 	Observed *clusterspec.ClusterStatus `json:"observed,omitempty"`
 	Usage    *UsageReport               `json:"usage,omitempty"`
+	UsageAck *UsageAck                  `json:"usage_ack,omitempty"`
+}
+
+// UsageAck tells the agent that the control plane has committed the usage
+// sample with SampleID, so the agent may delete it from its buffer. Only a
+// commit is acknowledged: a sample the control plane failed to store gets no
+// ack, and the agent sends it again after a timeout or on reconnect. Storing a
+// sample is idempotent on SampleID, so a resend after a lost ack is harmless.
+//
+// A control plane older than this field never acks, and an agent older than it
+// ignores the frame.
+type UsageAck struct {
+	SampleID string `json:"sample_id"`
 }
 
 // ClusterStatus is sent by the agent back to the control plane.

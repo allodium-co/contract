@@ -213,6 +213,11 @@ func (s *AgentStream) SendDesired(spec *clusterspec.ClusterSpec) error {
 	return s.Send(&agentpb.AgentMessage{Desired: spec})
 }
 
+// SendUsageAck acknowledges that the usage sample with sampleID is stored.
+func (s *AgentStream) SendUsageAck(sampleID string) error {
+	return s.Send(&agentpb.AgentMessage{UsageAck: &agentpb.UsageAck{SampleID: sampleID}})
+}
+
 // Received returns the frames received on this stream so far, in arrival
 // order. The frames are shared with the fake; treat them as read-only.
 func (s *AgentStream) Received() []*agentpb.AgentMessage { return s.frames.snapshot() }

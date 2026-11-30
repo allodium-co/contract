@@ -84,7 +84,7 @@ covered by `TestMinSupportedIsParseable`.
 The JSON message schema is the two type groups in this module:
 
 - **`agentpb`** — the stream envelope and frames: `AgentMessage`, `ClusterStatus`
-  (heartbeat), `UsageReport`, `WorkloadUsage`, `ResourceUsage`.
+  (heartbeat), `UsageReport`, `WorkloadUsage`, `ResourceUsage`, `UsageAck`.
 - **`clusterspec`** — desired state and observed status: `ClusterSpec`,
   `WarehouseSpec`, `SparkClusterSpec`, `ToolSessionSpec`, `ClusterStatus`,
   `WarehouseStatus`, `SparkClusterStatus`, `ToolSessionStatus`.
