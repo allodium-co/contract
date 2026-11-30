@@ -13,7 +13,8 @@ import (
 
 // TestFakeAgentAgainstFakeControlPlane runs a whole session between the two
 // fakes: connect with an identity, stream every agent-to-control-plane
-// payload up, push desired state down, then drop the agent.
+// payload up, acknowledge the usage sample and push desired state down, then
+// drop the agent.
 func TestFakeAgentAgainstFakeControlPlane(t *testing.T) {
 	ctx := testCtx(t)
 	cp := agentpbtest.NewFakeControlPlane(t)
@@ -52,6 +53,17 @@ func TestFakeAgentAgainstFakeControlPlane(t *testing.T) {
 		if !reflect.DeepEqual(got, up.want) {
 			t.Errorf("control plane received\n %+v\nwant\n %+v", got, up.want)
 		}
+	}
+
+	if err := stream.SendUsageAck(agentpbtest.UsageFrame().Usage.SampleID); err != nil {
+		t.Fatal(err)
+	}
+	ack, err := agent.WaitFor(ctx, agentpbtest.AcksSample(agentpbtest.UsageFrame().Usage.SampleID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(ack, agentpbtest.UsageAckFrame()) {
+		t.Errorf("agent received\n %+v\nwant\n %+v", ack, agentpbtest.UsageAckFrame())
 	}
 
 	want := agentpbtest.DesiredFrame().Desired

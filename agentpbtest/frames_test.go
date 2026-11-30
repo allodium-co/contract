@@ -24,6 +24,7 @@ var builders = []struct {
 	{"StatusFrame", agentpbtest.StatusFrame, "agentmessage_status.json"},
 	{"ObservedFrame", agentpbtest.ObservedFrame, "agentmessage_observed_schema3.json"},
 	{"UsageFrame", agentpbtest.UsageFrame, "agentmessage_usage_schema4.json"},
+	{"UsageAckFrame", agentpbtest.UsageAckFrame, "agentmessage_usageack.json"},
 }
 
 // testCtx bounds every wait in these tests, so a fake that never delivers
@@ -136,5 +137,20 @@ func TestFramesAreFresh(t *testing.T) {
 	first.Usage.Workloads[0].Resources[0].Quantity = 99
 	if got := agentpbtest.UsageFrame().Usage.Workloads[0].Resources[0].Quantity; got != 2 {
 		t.Errorf("changing one frame changed the next: quantity = %v, want 2", got)
+	}
+}
+
+func TestAcksSampleMatchesOnlyThatSample(t *testing.T) {
+	match := agentpbtest.AcksSample("s-1")
+	if !match(agentpbtest.UsageAckFrame()) {
+		t.Error("AcksSample(s-1) rejected the ack of s-1")
+	}
+	other := agentpbtest.UsageAckFrame()
+	other.UsageAck.SampleID = "s-2"
+	if match(other) {
+		t.Error("AcksSample(s-1) matched the ack of s-2")
+	}
+	if match(agentpbtest.UsageFrame()) {
+		t.Error("AcksSample(s-1) matched the usage sample itself")
 	}
 }

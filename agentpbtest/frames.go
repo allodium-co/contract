@@ -132,6 +132,12 @@ func UsageFrame() *agentpb.AgentMessage {
 	}}
 }
 
+// UsageAckFrame is a control-plane-to-agent frame acknowledging that the
+// sample UsageFrame carries has been stored.
+func UsageAckFrame() *agentpb.AgentMessage {
+	return &agentpb.AgentMessage{UsageAck: &agentpb.UsageAck{SampleID: "s-1"}}
+}
+
 // HasDesired matches a frame carrying desired state. It and the other Has
 // functions are ready-made matchers for WaitFor.
 func HasDesired(m *agentpb.AgentMessage) bool { return m.Desired != nil }
@@ -144,3 +150,14 @@ func HasObserved(m *agentpb.AgentMessage) bool { return m.Observed != nil }
 
 // HasUsage matches a usage sample.
 func HasUsage(m *agentpb.AgentMessage) bool { return m.Usage != nil }
+
+// HasUsageAck matches a usage acknowledgement for any sample.
+func HasUsageAck(m *agentpb.AgentMessage) bool { return m.UsageAck != nil }
+
+// AcksSample returns a matcher for the acknowledgement of the usage sample
+// with sampleID.
+func AcksSample(sampleID string) func(*agentpb.AgentMessage) bool {
+	return func(m *agentpb.AgentMessage) bool {
+		return m.UsageAck != nil && m.UsageAck.SampleID == sampleID
+	}
+}

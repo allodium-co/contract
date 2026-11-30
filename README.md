@@ -41,14 +41,15 @@ and types, so a frame that would not survive the wire fails in a test too.
 
 | Fake | Use it to test | What it does |
 |------|----------------|--------------|
-| `FakeControlPlane` | the agent (dataplane) | Listens on a loopback port. `Accept` returns each stream the agent opens, with its metadata. `WaitFor` and `Received` read the frames the agent sent. `SendDesired` and `Send` push frames down. `Close(err)` ends a stream with a gRPC status, to simulate a disconnect. |
+| `FakeControlPlane` | the agent (dataplane) | Listens on a loopback port. `Accept` returns each stream the agent opens, with its metadata. `WaitFor` and `Received` read the frames the agent sent. `SendDesired`, `SendUsageAck` and `Send` push frames down. `Close(err)` ends a stream with a gRPC status, to simulate a disconnect. |
 | `FakeAgent` | the control plane (controlplane) | Dials an address and opens one stream, with `WithMetadata` for the agent's identity. `SendStatus` (heartbeat), `SendObserved` and `SendUsage` send frames up. `WaitForDesired`, `WaitFor` and `Received` read what came down. `Err` reports how the control plane ended the stream. |
 
-`DesiredFrame`, `StatusFrame`, `ObservedFrame` and `UsageFrame` return a fresh,
-valid frame of each payload variant, equal to the newest frozen golden in
-`agentwire/testdata`. Change fields on the returned value to shape the case a
-test needs. `HasDesired`, `HasStatus`, `HasObserved` and `HasUsage` are
-matchers for `WaitFor`.
+`DesiredFrame`, `StatusFrame`, `ObservedFrame`, `UsageFrame` and
+`UsageAckFrame` return a fresh, valid frame of each payload variant, equal to
+the newest frozen golden in `agentwire/testdata`. Change fields on the
+returned value to shape the case a test needs. `HasDesired`, `HasStatus`,
+`HasObserved`, `HasUsage` and `HasUsageAck` are matchers for `WaitFor`;
+`AcksSample(id)` matches the ack of one sample.
 
 `WaitFor` returns the first matching frame received so far, or waits for one;
 it does not consume frames, so calling it twice returns the same frame.
@@ -78,7 +79,12 @@ A control plane's test points a `FakeAgent` at its gRPC server:
 agent := agentpbtest.NewFakeAgent(t, lis.Addr().String(),
 	agentpbtest.WithMetadata("agent-id", "agent-1", "workspace-id", "ws-1"))
 
-if err := agent.SendUsage(agentpbtest.UsageFrame().Usage); err != nil {
+sample := agentpbtest.UsageFrame().Usage
+if err := agent.SendUsage(sample); err != nil {
+	t.Fatal(err)
+}
+// The control plane acks a sample only once it has stored it.
+if _, err := agent.WaitFor(ctx, agentpbtest.AcksSample(sample.SampleID)); err != nil {
 	t.Fatal(err)
 }
 desired, err := agent.WaitForDesired(ctx)
