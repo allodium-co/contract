@@ -76,7 +76,7 @@ message SparkClusterSpec {
   int32           executor_cores     = 6;
   int32           driver_vcpus       = 7 [json_name = "driverVCPUs"];
   int32           driver_memory_gb   = 8 [json_name = "driverMemoryGB"];
-  repeated string packages           = 9; // Maven coordinates or JAR URLs
+  repeated string packages           = 9; // Maven coordinates groupId:artifactId:version
 }
 
 // ToolSessionSpec is one user's tool session, such as a marimo notebook
