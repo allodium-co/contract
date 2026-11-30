@@ -14,9 +14,31 @@
 // test T2).
 package clusterspec
 
-import "fmt"
+import (
+	"fmt"
+	"regexp"
+)
 
 var validWorkerModes = map[string]bool{"": true, "none": true, "static": true, "keda": true}
+
+var (
+	// trinoDataSize is an airlift DataSize as Trino parses it: a number,
+	// optionally with a fraction, then a case-sensitive unit, with no space,
+	// sign or exponent.
+	trinoDataSize = regexp.MustCompile(`^[0-9]+(\.[0-9]+)?(B|kB|MB|GB|TB|PB)$`)
+	// sparkByteString is a JVM byte string as Spark parses it: a whole
+	// number, bare or with a unit letter of either case and an optional b.
+	sparkByteString = regexp.MustCompile(`^[0-9]+([kKmMgGtTpP][bB]?|[bB])?$`)
+)
+
+// checkSize refuses a non-empty value of field that pattern does not match.
+// An empty value is valid: the agent applies its default.
+func checkSize(field, value string, pattern *regexp.Regexp, want string) error {
+	if value == "" || pattern.MatchString(value) {
+		return nil
+	}
+	return fmt.Errorf("%s %q is not %s", field, value, want)
+}
 
 // ClusterSpec is the compute desired state: the named Trino warehouses and Spark
 // clusters a tenant has deployed, and its users' tool sessions. There is no always-on default compute — every
@@ -89,6 +111,15 @@ func (w WarehouseSpec) Validate() error {
 	if w.IdleTimeoutMins < 0 {
 		return fmt.Errorf("idle_timeout_mins must be non-negative")
 	}
+	for _, f := range []struct{ field, value, example string }{
+		{"max_query_memory_per_node", w.MaxQueryMemoryPerNode, "768MB"},
+		{"max_total_memory_per_node", w.MaxTotalMemoryPerNode, "1536MB"},
+		{"heap_headroom", w.HeapHeadroom, "512MB"},
+	} {
+		if err := checkSize(f.field, f.value, trinoDataSize, "a Trino data size such as "+f.example); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -113,5 +144,5 @@ func (s SparkClusterSpec) Validate() error {
 	if s.ID == "" {
 		return fmt.Errorf("id is required")
 	}
-	return nil
+	return checkSize("executorMemory", s.ExecutorMemory, sparkByteString, "a Spark byte string such as 4g")
 }
