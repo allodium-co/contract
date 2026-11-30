@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.1](https://github.com/allodium-co/contract/compare/v0.5.0...v0.5.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **clusterspec:** refuse memory sizes that are not data sizes ([28b51b4](https://github.com/allodium-co/contract/commit/28b51b402e16af6c8ebcfd96ab10191710fc926b))
+* **clusterspec:** refuse memory sizes that are not data sizes ([c851cdd](https://github.com/allodium-co/contract/commit/c851cdd8ffbf0ad1c18a5745d42809b108be876a))
+
 ## [0.5.0](https://github.com/allodium-co/contract/compare/v0.4.0...v0.5.0) (2026-11-29)
 
 
