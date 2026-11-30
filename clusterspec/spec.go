@@ -29,6 +29,9 @@ var (
 	// sparkByteString is a JVM byte string as Spark parses it: a whole
 	// number, bare or with a unit letter of either case and an optional b.
 	sparkByteString = regexp.MustCompile(`^[0-9]+([kKmMgGtTpP][bB]?|[bB])?$`)
+	// mavenCoordinate is groupId:artifactId:version, each part starting with
+	// a letter or digit and holding nothing a shell treats specially.
+	mavenCoordinate = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*:[A-Za-z0-9][A-Za-z0-9._-]*:[A-Za-z0-9][A-Za-z0-9._-]*$`)
 )
 
 // checkSize refuses a non-empty value of field that pattern does not match.
@@ -135,8 +138,9 @@ type SparkClusterSpec struct {
 	ExecutorCores     int    `json:"executorCores,omitempty"`
 	DriverVCPUs       int    `json:"driverVCPUs,omitempty"`
 	DriverMemoryGB    int    `json:"driverMemoryGB,omitempty"`
-	// Packages lists Maven coordinates (groupId:artifactId:version) or JAR URLs
-	// to make available in the Spark Connect session.
+	// Packages lists Maven coordinates (groupId:artifactId:version) to make
+	// available in the Spark Connect session. JAR URLs are not accepted: Spark's
+	// --packages resolves only three-part coordinates.
 	Packages []string `json:"packages,omitempty"`
 }
 
@@ -144,5 +148,13 @@ func (s SparkClusterSpec) Validate() error {
 	if s.ID == "" {
 		return fmt.Errorf("id is required")
 	}
-	return checkSize("executorMemory", s.ExecutorMemory, sparkByteString, "a Spark byte string such as 4g")
+	if err := checkSize("executorMemory", s.ExecutorMemory, sparkByteString, "a Spark byte string such as 4g"); err != nil {
+		return err
+	}
+	for _, p := range s.Packages {
+		if !mavenCoordinate.MatchString(p) {
+			return fmt.Errorf("packages entry %q is not a Maven coordinate groupId:artifactId:version", p)
+		}
+	}
+	return nil
 }

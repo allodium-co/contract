@@ -1,6 +1,8 @@
 package clusterspec_test
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/allodium-co/contract/clusterspec"
@@ -75,4 +77,63 @@ func TestSparkClusterSpecValidateExecutorMemory(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestSparkClusterSpecValidatePackages(t *testing.T) {
+	accepted := map[string][]string{
+		"nil":          nil,
+		"empty list":   {},
+		"iceberg":      {"org.apache.iceberg:iceberg-spark-runtime-3.5_2.12:1.5.0"},
+		"delta":        {"io.delta:delta-core_2.12:3.0.0"},
+		"rc version":   {"org.example:lib:2.0.0-rc1"},
+		"several":      {"org.apache.iceberg:iceberg-spark-runtime-3.5_2.12:1.5.0", "io.delta:delta-core_2.12:3.0.0"},
+		"single chars": {"g:a:1"},
+	}
+	rejected := []string{
+		"a:b:1;cat /tmp/spark-conf/*",
+		"a:b:1 && id",
+		"a:b:$(id)",
+		"a:b:`id`",
+		"a:b:1\nid",
+		"a:b:1\n",
+		"a:b",
+		"a:b:c:d",
+		"a::1",
+		":b:1",
+		"a:b:1 ",
+		"https://repo1.maven.org/x.jar",
+		"",
+		"-a:b:1",
+	}
+	for name, packages := range accepted {
+		t.Run("accepts/"+name, func(t *testing.T) {
+			s := clusterspec.SparkClusterSpec{ID: "sc-1", Packages: packages}
+			if err := s.Validate(); err != nil {
+				t.Fatalf("Validate() with packages=%q = %v, want nil", packages, err)
+			}
+		})
+	}
+	for _, v := range rejected {
+		t.Run("rejects/"+v, func(t *testing.T) {
+			s := clusterspec.SparkClusterSpec{ID: "sc-1", Packages: []string{v}}
+			err := s.Validate()
+			if err == nil {
+				t.Fatalf("Validate() with packages=[%q] = nil, want an error", v)
+			}
+			if !strings.Contains(err.Error(), fmt.Sprintf("%q", v)) {
+				t.Errorf("error %q does not name the refused entry %q", err, v)
+			}
+		})
+	}
+	t.Run("rejects/valid entry then a bad one", func(t *testing.T) {
+		const good, bad = "io.delta:delta-core_2.12:3.0.0", "a:b:1;id"
+		s := clusterspec.SparkClusterSpec{ID: "sc-1", Packages: []string{good, bad}}
+		err := s.Validate()
+		if err == nil {
+			t.Fatalf("Validate() with packages=[%q %q] = nil, want an error", good, bad)
+		}
+		if !strings.Contains(err.Error(), fmt.Sprintf("%q", bad)) || strings.Contains(err.Error(), good) {
+			t.Errorf("error %q should name only the refused entry %q", err, bad)
+		}
+	})
 }
