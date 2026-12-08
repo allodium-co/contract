@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.0](https://github.com/allodium-co/contract/compare/v0.6.0...v0.7.0) (2026-12-08)
+
+
+### Features
+
+* **clusterspec:** service accounts, gateway keys and last use ([4a67b40](https://github.com/allodium-co/contract/commit/4a67b40d269066c0fcf1dfe58eec4a60a0af3dfe))
+* **clusterspec:** service accounts, gateway keys and last use ([cae772a](https://github.com/allodium-co/contract/commit/cae772ab1d7a7f7c7416968de3814a02964b85e6))
+
+
+### Bug Fixes
+
+* **clusterspec:** fail closed on duplicate and malformed service accounts ([338ae5b](https://github.com/allodium-co/contract/commit/338ae5b194463f397857a28500f4d868578d8f58))
+
 ## [0.6.0](https://github.com/allodium-co/contract/compare/v0.5.2...v0.6.0) (2026-11-30)
 
 
