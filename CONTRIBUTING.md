@@ -25,8 +25,10 @@ first — don't send the PR.
 The contract is the enforcement point for the trust boundary between the data
 plane and the control plane. A field must never create a channel for query data, query results,
 table/catalog metadata, catalog grants, or storage credentials to travel from
-the data plane up to the control plane. Desired state is **compute shape only**.
-Reviewers will reject any field that widens what may cross the boundary.
+the data plane up to the control plane. Desired state is **compute shape**, the
+owner of a tool session, and the service accounts the gateway accepts — as
+client IDs, display names and secret hashes, never a secret. Reviewers will
+reject any field that widens what may cross the boundary.
 
 ## Making a change
 

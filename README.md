@@ -20,7 +20,7 @@ controlplane ─X→ dataplane (wire only, no code dependency)
 | Path | What it is |
 |------|-----------|
 | [`agentpb/`](./agentpb) | The message types + codec: `ClusterCommand`, `ClusterStatus`, `AgentMessage`, and their JSON (de)serialization. Hand-written — the wire is JSON, not compiled protobuf. |
-| [`clusterspec/`](./clusterspec) | Desired-state (`ClusterSpec`) and observed-status (`ClusterStatus`) schema — the single source of truth that replaced the old CRD mirrors. |
+| [`clusterspec/`](./clusterspec) | Desired-state (`ClusterSpec`) and observed-status (`ClusterStatus`) schema — the single source of truth that replaced the old CRD mirrors. Also the service-account secret format and hash both planes share. |
 | [`agentpbtest/`](./agentpbtest) | Test fakes of both ends of the stream, `FakeControlPlane` and `FakeAgent`, plus builders for a valid frame of each payload variant. For the planes' tests only. |
 | [`agentwire/`](./agentwire) | Version-skew policy in code: `MinSupportedAgentVersion`, semver classification, and the **golden round-trip test** that fails CI on any breaking wire change. |
 | [`proto/agent.proto`](./proto/agent.proto) | Human-readable **spec** of the stream (not the compiled wire format). The Go types above are canonical; this documents them. |
@@ -49,7 +49,9 @@ and types, so a frame that would not survive the wire fails in a test too.
 the newest frozen golden in `agentwire/testdata`. Change fields on the
 returned value to shape the case a test needs. `HasDesired`, `HasStatus`,
 `HasObserved`, `HasUsage` and `HasUsageAck` are matchers for `WaitFor`;
-`AcksSample(id)` matches the ack of one sample.
+`AcksSample(id)` matches the ack of one sample. `DesiredFrame` carries two
+service accounts; `TestServiceAccountSecret` and `TestServiceAccountSecret2`
+are the secrets its enabled account accepts, for testing the gateway's check.
 
 `WaitFor` returns the first matching frame received so far, or waits for one;
 it does not consume frames, so calling it twice returns the same frame.
