@@ -141,8 +141,8 @@ func TestDesiredFrameIsValid(t *testing.T) {
 func TestDesiredFrameServiceAccounts(t *testing.T) {
 	accounts := agentpbtest.DesiredFrame().Desired.ServiceAccounts
 	enabled, disabled := accounts[0], accounts[1]
-	beforeExpiry := time.Date(2027, 3, 7, 0, 0, 0, 0, time.UTC)
-	afterExpiry := time.Date(2027, 3, 8, 0, 0, 0, 0, time.UTC)
+	beforeExpiry := time.Date(2099, 3, 7, 0, 0, 0, 0, time.UTC)
+	afterExpiry := time.Date(2099, 3, 8, 0, 0, 0, 0, time.UTC)
 	cases := []struct {
 		name    string
 		account clusterspec.ServiceAccountSpec
@@ -153,7 +153,7 @@ func TestDesiredFrameServiceAccounts(t *testing.T) {
 		{"first slot", enabled, agentpbtest.TestServiceAccountSecret, beforeExpiry, true},
 		{"first slot expired", enabled, agentpbtest.TestServiceAccountSecret, afterExpiry, false},
 		{"second slot", enabled, agentpbtest.TestServiceAccountSecret2, afterExpiry, true},
-		{"disabled account", disabled, agentpbtest.TestServiceAccountSecret, time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), false},
+		{"disabled account", disabled, agentpbtest.TestServiceAccountSecret, beforeExpiry, false},
 	}
 	for _, tc := range cases {
 		if got := tc.account.Accepts(tc.secret, tc.now); got != tc.want {

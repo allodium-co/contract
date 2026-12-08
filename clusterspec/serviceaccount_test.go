@@ -276,3 +276,77 @@ func TestServiceAccountWireFields(t *testing.T) {
 		}
 	}
 }
+
+func TestServiceAccountAcceptsOnlyValidAccounts(t *testing.T) {
+	cases := map[string]func(*clusterspec.ServiceAccountSpec){
+		"both expiries": func(a *clusterspec.ServiceAccountSpec) {
+			a.Secrets[0].ExpiresAt, a.Secrets[0].NeverExpires = t0.AddDate(-1, 0, 0), true
+		},
+		"bad client ID":   func(a *clusterspec.ServiceAccountSpec) { a.ClientID = "dbt" },
+		"three secrets":   func(a *clusterspec.ServiceAccountSpec) { a.Secrets = append(a.Secrets, vectorSlot(), vectorSlot()) },
+		"no display name": func(a *clusterspec.ServiceAccountSpec) { a.DisplayName = "" },
+		"slot with no alg": func(a *clusterspec.ServiceAccountSpec) {
+			a.Secrets = append(a.Secrets, clusterspec.ServiceAccountSecret{NeverExpires: true})
+		},
+		"slot no expiry":    func(a *clusterspec.ServiceAccountSpec) { a.Secrets[0].ExpiresAt = time.Time{} },
+		"bidi in the name":  func(a *clusterspec.ServiceAccountSpec) { a.DisplayName = "prod\u202eloader" },
+		"zero-width spaces": func(a *clusterspec.ServiceAccountSpec) { a.DisplayName = "prod\u200bloader" },
+	}
+	for name, mutate := range cases {
+		t.Run(name, func(t *testing.T) {
+			a := validServiceAccount()
+			mutate(&a)
+			if a.Accepts(vectorSecret, t0) {
+				t.Error("Accepts = true for an account that fails Validate")
+			}
+		})
+	}
+}
+
+func TestIndexServiceAccounts(t *testing.T) {
+	a := validServiceAccount()
+	b := validServiceAccount()
+	b.ClientID = "svc-bi"
+	dupDisabled := validServiceAccount()
+	dupDisabled.Enabled = false
+	invalid := validServiceAccount()
+	invalid.ClientID = "svc-bad"
+	invalid.DisplayName = ""
+
+	index, err := clusterspec.IndexServiceAccounts([]clusterspec.ServiceAccountSpec{a, b, dupDisabled, invalid})
+	if _, ok := index["svc-bi"]; !ok || len(index) != 1 {
+		t.Errorf("index = %v, want only svc-bi", index)
+	}
+	if err == nil || !strings.Contains(err.Error(), "appears 2 times") || !strings.Contains(err.Error(), "displayName") {
+		t.Errorf("err = %v, want the duplicate and the invalid account named", err)
+	}
+
+	index, err = clusterspec.IndexServiceAccounts([]clusterspec.ServiceAccountSpec{a, b})
+	if err != nil || len(index) != 2 {
+		t.Errorf("IndexServiceAccounts(two valid) = %v, %v", index, err)
+	}
+	if index, err := clusterspec.IndexServiceAccounts(nil); err != nil || len(index) != 0 {
+		t.Errorf("IndexServiceAccounts(nil) = %v, %v", index, err)
+	}
+}
+
+func TestServiceAccountStatusValidate(t *testing.T) {
+	cases := map[string]struct {
+		status clusterspec.ServiceAccountStatus
+		ok     bool
+	}{
+		"never used":    {clusterspec.ServiceAccountStatus{ClientID: "svc-a"}, true},
+		"IPv4":          {clusterspec.ServiceAccountStatus{ClientID: "svc-a", LastUsedAt: t0, LastUsedIP: "203.0.113.7"}, true},
+		"IPv6":          {clusterspec.ServiceAccountStatus{ClientID: "svc-a", LastUsedAt: t0, LastUsedIP: "2001:db8::1"}, true},
+		"bad client ID": {clusterspec.ServiceAccountStatus{ClientID: "a"}, false},
+		"with port":     {clusterspec.ServiceAccountStatus{ClientID: "svc-a", LastUsedIP: "203.0.113.7:443"}, false},
+		"with zone":     {clusterspec.ServiceAccountStatus{ClientID: "svc-a", LastUsedIP: "fe80::1%eth0"}, false},
+		"hostname":      {clusterspec.ServiceAccountStatus{ClientID: "svc-a", LastUsedIP: "example.com"}, false},
+		"long junk":     {clusterspec.ServiceAccountStatus{ClientID: "svc-a", LastUsedIP: strings.Repeat("1", 4096)}, false},
+	}
+	for name, tc := range cases {
+		if err := tc.status.Validate(); (err == nil) != tc.ok {
+			t.Errorf("%s: Validate() = %v, want ok=%v", name, err, tc.ok)
+		}
+	}
+}

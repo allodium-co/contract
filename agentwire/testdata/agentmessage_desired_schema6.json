@@ -61,7 +61,7 @@
             "alg": "hmac-sha256",
             "salt": "MDEyMzQ1Njc4OWFiY2RlZg==",
             "hash": "JXYIJzxxeDyhxePT0hMjBNVK4Injma0t6SmDIyKvhFU=",
-            "expiresAt": "2027-03-08T00:00:00Z"
+            "expiresAt": "2099-03-08T00:00:00Z"
           },
           {
             "alg": "hmac-sha256",
@@ -79,7 +79,7 @@
             "alg": "hmac-sha256",
             "salt": "ZmVkY2JhOTg3NjU0MzIxMA==",
             "hash": "Hk5HlZUT3b+RPYB4bbHIBmxAwZx7nSAWouq4ZXSwQxU=",
-            "expiresAt": "2026-12-31T00:00:00Z"
+            "expiresAt": "2099-12-31T00:00:00Z"
           }
         ]
       }

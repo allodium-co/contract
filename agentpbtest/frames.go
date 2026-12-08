@@ -20,7 +20,7 @@ var goldenTime = time.Date(2026, 7, 14, 10, 0, 0, 0, time.UTC)
 // one KEDA-scaled Trino warehouse, one Spark cluster, two tool sessions, one
 // running and one stopped, and two service accounts. The enabled account is
 // mid-rotation: its first slot accepts TestServiceAccountSecret until
-// 2027-03-08, and its second slot never expires. The other account is
+// 2099-03-08, and its second slot never expires. The other account is
 // disabled. Every spec in it passes its Validate method.
 func DesiredFrame() *agentpb.AgentMessage {
 	return &agentpb.AgentMessage{Desired: &clusterspec.ClusterSpec{
@@ -79,7 +79,7 @@ func DesiredFrame() *agentpb.AgentMessage {
 						Alg:       clusterspec.SecretHashHMACSHA256,
 						Salt:      []byte("0123456789abcdef"),
 						Hash:      mustBase64("JXYIJzxxeDyhxePT0hMjBNVK4Injma0t6SmDIyKvhFU="),
-						ExpiresAt: time.Date(2027, 3, 8, 0, 0, 0, 0, time.UTC),
+						ExpiresAt: time.Date(2099, 3, 8, 0, 0, 0, 0, time.UTC),
 					},
 					{
 						Alg:          clusterspec.SecretHashHMACSHA256,
@@ -96,7 +96,7 @@ func DesiredFrame() *agentpb.AgentMessage {
 					Alg:       clusterspec.SecretHashHMACSHA256,
 					Salt:      []byte("fedcba9876543210"),
 					Hash:      mustBase64("Hk5HlZUT3b+RPYB4bbHIBmxAwZx7nSAWouq4ZXSwQxU="),
-					ExpiresAt: time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC),
+					ExpiresAt: time.Date(2099, 12, 31, 0, 0, 0, 0, time.UTC),
 				}},
 			},
 		},

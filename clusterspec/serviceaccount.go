@@ -7,7 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"hash/crc32"
-	"math/big"
+	"net/netip"
 	"regexp"
 	"time"
 	"unicode"
@@ -63,11 +63,13 @@ var serviceAccountClientID = regexp.MustCompile(`^svc-[a-z0-9]([a-z0-9-]*[a-z0-9
 
 // ServiceAccountSpec is the desired state of one service account: a machine
 // identity that authenticates at the data plane's gateway with
-// "Authorization: Basic <ClientID>:<secret>". It carries no secret, only the
-// hashes the gateway checks a secret against, and no network restriction.
+// "Authorization: Basic base64(<ClientID>:<secret>)" (RFC 7617). It carries
+// no secret, only the hashes the gateway checks a secret against, and no
+// network restriction.
 //
 // Removing an account from desired state revokes it. An account that fails
-// Validate is treated as absent, so it is revoked too.
+// Validate, or whose ClientID appears more than once, is treated as absent,
+// so it is revoked too; IndexServiceAccounts applies both rules.
 type ServiceAccountSpec struct {
 	// ClientID is "svc-" followed by a lowercase RFC 1123 label, 63
 	// characters at most in all.
@@ -137,11 +139,8 @@ func (s ServiceAccountSecret) validate() error {
 		return errors.New("alg is required")
 	}
 	if s.Alg == SecretHashHMACSHA256 {
-		if len(s.Salt) != secretSaltLen {
-			return fmt.Errorf("salt is %d bytes, want %d", len(s.Salt), secretSaltLen)
-		}
-		if len(s.Hash) != secretHashLen {
-			return fmt.Errorf("hash is %d bytes, want %d", len(s.Hash), secretHashLen)
+		if err := s.hmacShape(); err != nil {
+			return err
 		}
 	}
 	if s.NeverExpires == !s.ExpiresAt.IsZero() {
@@ -150,11 +149,44 @@ func (s ServiceAccountSecret) validate() error {
 	return nil
 }
 
+func (s ServiceAccountSecret) hmacShape() error {
+	if len(s.Salt) != secretSaltLen {
+		return fmt.Errorf("salt is %d bytes, want %d", len(s.Salt), secretSaltLen)
+	}
+	if len(s.Hash) != secretHashLen {
+		return fmt.Errorf("hash is %d bytes, want %d", len(s.Hash), secretHashLen)
+	}
+	return nil
+}
+
+// IndexServiceAccounts returns the accounts the gateway may serve, by
+// ClientID: every account that passes Validate and whose ClientID appears
+// once. The error lists each account it left out, and why.
+func IndexServiceAccounts(accounts []ServiceAccountSpec) (map[string]ServiceAccountSpec, error) {
+	count := map[string]int{}
+	for _, a := range accounts {
+		count[a.ClientID]++
+	}
+	index := map[string]ServiceAccountSpec{}
+	var errs []error
+	for i, a := range accounts {
+		switch err := a.Validate(); {
+		case err != nil:
+			errs = append(errs, fmt.Errorf("serviceAccounts[%d]: %w", i, err))
+		case count[a.ClientID] > 1:
+			errs = append(errs, fmt.Errorf("serviceAccounts[%d]: clientId %q appears %d times", i, a.ClientID, count[a.ClientID]))
+		default:
+			index[a.ClientID] = a
+		}
+	}
+	return index, errors.Join(errs...)
+}
+
 // Accepts reports whether the gateway may accept secret for this account at
-// now: the account is enabled, secret is well-formed, and it matches a slot
-// that has not expired.
+// now: the account passes Validate and is enabled, secret is well-formed, and
+// it matches a slot that has not expired.
 func (a ServiceAccountSpec) Accepts(secret string, now time.Time) bool {
-	if !a.Enabled || !ValidServiceAccountSecret(secret) {
+	if !a.Enabled || !ValidServiceAccountSecret(secret) || a.Validate() != nil {
 		return false
 	}
 	for _, s := range a.Secrets {
@@ -173,7 +205,7 @@ func (s ServiceAccountSecret) Expired(now time.Time) bool {
 // Matches reports whether secret hashes to the slot's Hash. It ignores
 // expiry; Accepts checks both.
 func (s ServiceAccountSecret) Matches(secret string) bool {
-	if s.Alg != SecretHashHMACSHA256 || len(s.Salt) != secretSaltLen || len(s.Hash) != secretHashLen {
+	if s.Alg != SecretHashHMACSHA256 || s.hmacShape() != nil {
 		return false
 	}
 	return hmac.Equal(hmacSHA256(s.Salt, secret), s.Hash)
@@ -201,14 +233,18 @@ func hmacSHA256(key []byte, secret string) []byte {
 // NewServiceAccountSecret returns a fresh secret that ValidServiceAccountSecret
 // accepts.
 func NewServiceAccountSecret() (string, error) {
-	body := make([]byte, serviceAccountSecretBody)
-	limit := big.NewInt(int64(len(base62Digits)))
-	for i := range body {
-		n, err := rand.Int(rand.Reader, limit)
-		if err != nil {
+	body := make([]byte, 0, serviceAccountSecretBody)
+	buf := make([]byte, 64)
+	for len(body) < serviceAccountSecretBody {
+		if _, err := rand.Read(buf); err != nil {
 			return "", fmt.Errorf("read random bytes: %w", err)
 		}
-		body[i] = base62Digits[n.Int64()]
+		for _, b := range buf {
+			// 248 is the largest multiple of 62 below 256, so b%62 is uniform.
+			if b < 248 && len(body) < serviceAccountSecretBody {
+				body = append(body, base62Digits[b%62])
+			}
+		}
 	}
 	unchecked := ServiceAccountSecretPrefix + string(body)
 	return unchecked + secretChecksum(unchecked), nil
@@ -260,9 +296,26 @@ func validateDisplayName(name string) error {
 		return fmt.Errorf("displayName is %d characters, at most %d allowed", n, MaxServiceAccountDisplayNameLen)
 	}
 	for _, r := range name {
-		if unicode.IsControl(r) {
-			return errors.New("displayName contains a control character")
+		if unicode.In(r, unicode.Cc, unicode.Cf, unicode.Zl, unicode.Zp) {
+			return fmt.Errorf("displayName contains the control or format character %U", r)
 		}
+	}
+	return nil
+}
+
+// Validate rejects a status the control plane must not store: a ClientID that
+// cannot name a service account, or a LastUsedIP that is not a bare IPv4 or
+// IPv6 address.
+func (s ServiceAccountStatus) Validate() error {
+	if !ValidServiceAccountClientID(s.ClientID) {
+		return fmt.Errorf("clientId %q is not %s followed by a lowercase DNS label", s.ClientID, ServiceAccountClientIDPrefix)
+	}
+	if s.LastUsedIP == "" {
+		return nil
+	}
+	ip, err := netip.ParseAddr(s.LastUsedIP)
+	if err != nil || ip.Zone() != "" {
+		return fmt.Errorf("lastUsedIp %q is not an IPv4 or IPv6 address", s.LastUsedIP)
 	}
 	return nil
 }

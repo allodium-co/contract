@@ -31,7 +31,7 @@ func TestJWKSValidateAccepts(t *testing.T) {
 		"one key":          func(*clusterspec.JWKS) {},
 		"rotation":         func(s *clusterspec.JWKS) { s.Keys = append(s.Keys, newJWK(t, "gw-2")) },
 		"no use or alg":    func(s *clusterspec.JWKS) { s.Keys[0].Use, s.Keys[0].Alg = "", "" },
-		"long opaque kid":  func(s *clusterspec.JWKS) { s.Keys[0].Kid = strings.Repeat("k", 64) },
+		"longest kid":      func(s *clusterspec.JWKS) { s.Keys[0].Kid = strings.Repeat("k", 128) },
 		"thumbprint kid":   func(s *clusterspec.JWKS) { s.Keys[0].Kid = "NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs" },
 		"fixture key":      func(s *clusterspec.JWKS) { s.Keys[0] = knownKey() },
 		"two distinct kid": func(s *clusterspec.JWKS) { s.Keys = append(s.Keys, knownKey()) },
@@ -53,19 +53,22 @@ func knownKey() clusterspec.JWK {
 
 func TestJWKSValidateRejects(t *testing.T) {
 	cases := map[string]func(*clusterspec.JWKS){
-		"no keys":      func(s *clusterspec.JWKS) { s.Keys = nil },
-		"three keys":   func(s *clusterspec.JWKS) { s.Keys = append(s.Keys, newJWK(t, "gw-2"), newJWK(t, "gw-3")) },
-		"repeated kid": func(s *clusterspec.JWKS) { s.Keys = append(s.Keys, newJWK(t, "gw-1")) },
-		"RSA":          func(s *clusterspec.JWKS) { s.Keys[0].Kty = "RSA" },
-		"P-384":        func(s *clusterspec.JWKS) { s.Keys[0].Crv = "P-384" },
-		"no kid":       func(s *clusterspec.JWKS) { s.Keys[0].Kid = "" },
-		"use enc":      func(s *clusterspec.JWKS) { s.Keys[0].Use = "enc" },
-		"alg RS256":    func(s *clusterspec.JWKS) { s.Keys[0].Alg = "RS256" },
-		"padded x":     func(s *clusterspec.JWKS) { s.Keys[0].X += "=" },
-		"std base64 y": func(s *clusterspec.JWKS) { s.Keys[0].Y = strings.NewReplacer("-", "+", "_", "/").Replace(knownKey().Y) },
-		"short x":      func(s *clusterspec.JWKS) { s.Keys[0].X = s.Keys[0].X[:40] },
-		"no y":         func(s *clusterspec.JWKS) { s.Keys[0].Y = "" },
-		"not on curve": func(s *clusterspec.JWKS) { s.Keys[0].Y = s.Keys[0].X },
+		"no keys":        func(s *clusterspec.JWKS) { s.Keys = nil },
+		"three keys":     func(s *clusterspec.JWKS) { s.Keys = append(s.Keys, newJWK(t, "gw-2"), newJWK(t, "gw-3")) },
+		"repeated kid":   func(s *clusterspec.JWKS) { s.Keys = append(s.Keys, newJWK(t, "gw-1")) },
+		"RSA":            func(s *clusterspec.JWKS) { s.Keys[0].Kty = "RSA" },
+		"P-384":          func(s *clusterspec.JWKS) { s.Keys[0].Crv = "P-384" },
+		"no kid":         func(s *clusterspec.JWKS) { s.Keys[0].Kid = "" },
+		"kid too long":   func(s *clusterspec.JWKS) { s.Keys[0].Kid = strings.Repeat("k", 129) },
+		"kid with space": func(s *clusterspec.JWKS) { s.Keys[0].Kid = "gw 1" },
+		"kid non-ASCII":  func(s *clusterspec.JWKS) { s.Keys[0].Kid = "gw-é" },
+		"use enc":        func(s *clusterspec.JWKS) { s.Keys[0].Use = "enc" },
+		"alg RS256":      func(s *clusterspec.JWKS) { s.Keys[0].Alg = "RS256" },
+		"padded x":       func(s *clusterspec.JWKS) { s.Keys[0].X += "=" },
+		"std base64 y":   func(s *clusterspec.JWKS) { s.Keys[0].Y = strings.NewReplacer("-", "+", "_", "/").Replace(knownKey().Y) },
+		"short x":        func(s *clusterspec.JWKS) { s.Keys[0].X = s.Keys[0].X[:40] },
+		"no y":           func(s *clusterspec.JWKS) { s.Keys[0].Y = "" },
+		"not on curve":   func(s *clusterspec.JWKS) { s.Keys[0].Y = s.Keys[0].X },
 		"point at zeros": func(s *clusterspec.JWKS) {
 			z := base64.RawURLEncoding.EncodeToString(make([]byte, 32))
 			s.Keys[0].X, s.Keys[0].Y = z, z
@@ -96,5 +99,12 @@ func TestJWKDropsPrivateKey(t *testing.T) {
 	}
 	if strings.Contains(string(b), `"d"`) {
 		t.Errorf("private key survived a round trip: %s", b)
+	}
+}
+
+func TestNilJWKSIsInvalid(t *testing.T) {
+	var s *clusterspec.JWKS
+	if err := s.Validate(); err == nil {
+		t.Error("a nil set passed Validate")
 	}
 }

@@ -136,8 +136,11 @@ Machine access needs both planes on contract v0.7.0 or later.
   `gatewayKeys`: that is how the control plane knows the workspace cannot
   serve service accounts yet.
 - **Fail closed.** A missing `enabled` means disabled, a secret slot must say
-  `expiresAt` or `neverExpires`, and an account that fails `Validate` is
-  treated as absent, which revokes it.
+  `expiresAt` or `neverExpires`, and an account that fails `Validate` or
+  shares its `clientId` with another is treated as absent, which revokes it
+  (`clusterspec.IndexServiceAccounts`). The control plane checks what comes
+  up with `JWKS.Validate` and `ServiceAccountStatus.Validate` before storing
+  it.
 
 The secret format, the hash and a known-answer vector are in
 [`proto/agent.proto`](../proto/agent.proto) under `ServiceAccountSecret`, and

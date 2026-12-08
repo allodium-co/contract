@@ -5,7 +5,12 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"strings"
 )
+
+// maxKidLen bounds a kid, which the control plane stores and writes to
+// Keycloak.
+const maxKidLen = 128
 
 // MaxGatewayKeys is the most keys the gateway reports: the one it signs with
 // and the one it is rotating to.
@@ -30,15 +35,16 @@ type JWK struct {
 	Crv string `json:"crv"`           // "P-256"
 	X   string `json:"x"`             // base64url, no padding, 32 bytes
 	Y   string `json:"y"`             // base64url, no padding, 32 bytes
-	Kid string `json:"kid"`           // unique in the set
+	Kid string `json:"kid"`           // unique in the set, 1-128 printable ASCII
 	Use string `json:"use,omitempty"` // empty or "sig"
 	Alg string `json:"alg,omitempty"` // empty or "ES256"
 }
 
-// Validate rejects a set the control plane must not register: empty, more
-// than MaxGatewayKeys keys, a repeated kid, or a key that fails JWK.Validate.
-func (s JWKS) Validate() error {
-	if len(s.Keys) == 0 {
+// Validate rejects a set the control plane must not register: nil, empty,
+// more than MaxGatewayKeys keys, a repeated kid, or a key that fails
+// JWK.Validate.
+func (s *JWKS) Validate() error {
+	if s == nil || len(s.Keys) == 0 {
 		return errors.New("no keys")
 	}
 	if len(s.Keys) > MaxGatewayKeys {
@@ -63,8 +69,8 @@ func (k JWK) Validate() error {
 	if k.Kty != "EC" || k.Crv != "P-256" {
 		return fmt.Errorf("kty %q crv %q, want EC P-256", k.Kty, k.Crv)
 	}
-	if k.Kid == "" {
-		return errors.New("kid is required")
+	if k.Kid == "" || len(k.Kid) > maxKidLen || strings.IndexFunc(k.Kid, func(r rune) bool { return r < '!' || r > '~' }) >= 0 {
+		return fmt.Errorf("kid must be 1-%d printable ASCII characters", maxKidLen)
 	}
 	if k.Use != "" && k.Use != "sig" {
 		return fmt.Errorf("use %q, want sig", k.Use)

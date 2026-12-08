@@ -101,13 +101,14 @@ message ToolSessionSpec {
 }
 
 // ServiceAccountSpec is one machine identity the gateway accepts with
-// "Authorization: Basic <client_id>:<secret>" (Go:
+// "Authorization: Basic base64(<client_id>:<secret>)" (RFC 7617; Go:
 // clusterspec.ServiceAccountSpec). It carries no secret, only hashes of it,
 // and no network restriction. Removing an account revokes it; an account the
-// agent finds malformed is treated as removed.
+// agent finds malformed, or whose client_id appears more than once, is
+// treated as removed.
 message ServiceAccountSpec {
   string                        client_id    = 1; // "svc-" + lowercase RFC 1123 label, at most 63 chars in all
-  string                        display_name = 2; // 1-128 chars, no control characters
+  string                        display_name = 2; // 1-128 chars, no control, format or line/paragraph separator characters
   bool                          enabled      = 3; // missing means disabled
   repeated ServiceAccountSecret secrets      = 4; // at most 2: current and next, for rotation without downtime
 }
@@ -166,7 +167,7 @@ message JWK {
   string crv = 2; // "P-256"
   string x   = 3; // base64url, no padding, 32 bytes
   string y   = 4; // base64url, no padding, 32 bytes
-  string kid = 5;
+  string kid = 5; // 1-128 printable ASCII, unique in the set
   string use = 6; // empty or "sig"
   string alg = 7; // empty or "ES256"
 }
@@ -175,7 +176,7 @@ message JWK {
 // plane keeps the latest last_used_at it has seen, since an agent that
 // restarts may report an older one or none.
 message ServiceAccountStatus {
-  string client_id    = 1;
+  string client_id    = 1; // as in ServiceAccountSpec
   string last_used_at = 2; // RFC 3339: when the gateway last accepted the account's secret
   string last_used_ip = 3; // that request's client IP, IPv4 or IPv6, no port
 }
