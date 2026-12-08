@@ -1,6 +1,7 @@
 package agentpbtest
 
 import (
+	"encoding/base64"
 	"time"
 
 	"github.com/allodium-co/contract/agentpb"
@@ -16,8 +17,11 @@ import (
 var goldenTime = time.Date(2026, 7, 14, 10, 0, 0, 0, time.UTC)
 
 // DesiredFrame is a control-plane-to-agent frame carrying full desired state:
-// one KEDA-scaled Trino warehouse, one Spark cluster, and two tool sessions,
-// one running and one stopped. Every spec in it passes its Validate method.
+// one KEDA-scaled Trino warehouse, one Spark cluster, two tool sessions, one
+// running and one stopped, and two service accounts. The enabled account is
+// mid-rotation: its first slot accepts TestServiceAccountSecret until
+// 2027-03-08, and its second slot never expires. The other account is
+// disabled. Every spec in it passes its Validate method.
 func DesiredFrame() *agentpb.AgentMessage {
 	return &agentpb.AgentMessage{Desired: &clusterspec.ClusterSpec{
 		Warehouses: []clusterspec.WarehouseSpec{{
@@ -65,7 +69,55 @@ func DesiredFrame() *agentpb.AgentMessage {
 				IdleTimeoutMins: 60,
 			},
 		},
+		ServiceAccounts: []clusterspec.ServiceAccountSpec{
+			{
+				ClientID:    "svc-dbt-nightly",
+				DisplayName: "dbt nightly run",
+				Enabled:     true,
+				Secrets: []clusterspec.ServiceAccountSecret{
+					{
+						Alg:       clusterspec.SecretHashHMACSHA256,
+						Salt:      []byte("0123456789abcdef"),
+						Hash:      mustBase64("JXYIJzxxeDyhxePT0hMjBNVK4Injma0t6SmDIyKvhFU="),
+						ExpiresAt: time.Date(2027, 3, 8, 0, 0, 0, 0, time.UTC),
+					},
+					{
+						Alg:          clusterspec.SecretHashHMACSHA256,
+						Salt:         []byte("fedcba9876543210"),
+						Hash:         mustBase64("vKLvdQ4p4zZckWuaZmpVJIRd830+g7Sz/EpIOoU8404="),
+						NeverExpires: true,
+					},
+				},
+			},
+			{
+				ClientID:    "svc-bi-dashboards",
+				DisplayName: "BI dashboards",
+				Secrets: []clusterspec.ServiceAccountSecret{{
+					Alg:       clusterspec.SecretHashHMACSHA256,
+					Salt:      []byte("fedcba9876543210"),
+					Hash:      mustBase64("Hk5HlZUT3b+RPYB4bbHIBmxAwZx7nSAWouq4ZXSwQxU="),
+					ExpiresAt: time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC),
+				}},
+			},
+		},
 	}}
+}
+
+// TestServiceAccountSecret is the secret DesiredFrame's enabled account
+// accepts in its first slot, and the disabled account would accept if it
+// were enabled.
+const TestServiceAccountSecret = "alm_svc_0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefg3dA9UR"
+
+// TestServiceAccountSecret2 is the secret in the second slot of
+// DesiredFrame's enabled account, the one that never expires.
+const TestServiceAccountSecret2 = "alm_svc_zyxwvutsrqponmlkjihgfedcbaZYXWVUTSRQPONMLKJ3nnTpB"
+
+func mustBase64(s string) []byte {
+	b, err := base64.StdEncoding.DecodeString(s)
+	if err != nil {
+		panic(err)
+	}
+	return b
 }
 
 // StatusFrame is an agent-to-control-plane liveness frame: the heartbeat.
@@ -79,8 +131,10 @@ func StatusFrame() *agentpb.AgentMessage {
 }
 
 // ObservedFrame is an agent-to-control-plane frame carrying full observed
-// state: a running warehouse, a starting Spark cluster, and three tool
-// sessions: one running, one failed and one the agent stopped for idleness.
+// state: a running warehouse, a starting Spark cluster, three tool sessions
+// (one running, one failed and one the agent stopped for idleness), the
+// gateway's public key, and the last use of DesiredFrame's enabled service
+// account.
 func ObservedFrame() *agentpb.AgentMessage {
 	return &agentpb.AgentMessage{Observed: &clusterspec.ClusterStatus{
 		Warehouses: []clusterspec.WarehouseStatus{
@@ -96,6 +150,20 @@ func ObservedFrame() *agentpb.AgentMessage {
 		},
 		LastReconcileTime: "2026-11-26T10:00:00Z",
 		AgentVersion:      "0.4.0",
+		GatewayKeys: &clusterspec.JWKS{Keys: []clusterspec.JWK{{
+			Kty: "EC",
+			Crv: "P-256",
+			X:   "ftnkUgCMgDpCbhLtwTQm06XYAvghqW20Biy3y97E2bA",
+			Y:   "zRlfgap1bmSGzt41mKIDMxzkVDDAF-abGCFVXZaZljU",
+			Kid: "gw-2026-12",
+			Use: "sig",
+			Alg: "ES256",
+		}}},
+		ServiceAccounts: []clusterspec.ServiceAccountStatus{{
+			ClientID:   "svc-dbt-nightly",
+			LastUsedAt: time.Date(2026, 12, 8, 3, 0, 12, 0, time.UTC),
+			LastUsedIP: "203.0.113.7",
+		}},
 	}}
 }
 

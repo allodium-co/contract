@@ -86,8 +86,10 @@ The JSON message schema is the two type groups in this module:
 - **`agentpb`** — the stream envelope and frames: `AgentMessage`, `ClusterStatus`
   (heartbeat), `UsageReport`, `WorkloadUsage`, `ResourceUsage`, `UsageAck`.
 - **`clusterspec`** — desired state and observed status: `ClusterSpec`,
-  `WarehouseSpec`, `SparkClusterSpec`, `ToolSessionSpec`, `ClusterStatus`,
-  `WarehouseStatus`, `SparkClusterStatus`, `ToolSessionStatus`.
+  `WarehouseSpec`, `SparkClusterSpec`, `ToolSessionSpec`, `ServiceAccountSpec`,
+  `ServiceAccountSecret`, `ClusterStatus`, `WarehouseStatus`,
+  `SparkClusterStatus`, `ToolSessionStatus`, `ServiceAccountStatus`, `JWKS`,
+  `JWK`.
 
 The spec doc [`proto/agent.proto`](../proto/agent.proto) is a
 human-readable mirror of the same contract and follows the same rules.
@@ -110,6 +112,37 @@ human-readable mirror of the same contract and follows the same rules.
 Every additive change **increments `agentwire.SchemaVersion` by one**. That
 integer is published alongside the neutral JSON Schema so a
 bring-your-own agent can tell which generation it targets.
+
+### Schema generations
+
+| Schema | Contract release | Adds |
+|--------|------------------|------|
+| 1 | v0.1.0 | Warehouses, Spark clusters, heartbeat, observed status, usage reports |
+| 2 | v0.2.0 | Tool sessions in desired and observed state |
+| 3 | v0.4.0 | Tool session idle timeout and idle stop reason |
+| 4 | v0.5.0 | Unattributed pod count on usage reports |
+| 5 | v0.6.0 | Usage ack |
+| 6 | v0.7.0 | Service accounts in desired state; the gateway's public keys and service-account last use in observed state |
+
+### Service accounts across versions (schema 6)
+
+Machine access needs both planes on contract v0.7.0 or later.
+
+- **New agent, older control plane.** The control plane sends no
+  `serviceAccounts`, so the gateway accepts no machine credentials. The agent
+  reports `gatewayKeys`, which the older control plane ignores.
+- **Older agent, new control plane.** The agent ignores `serviceAccounts` and
+  runs no gateway that accepts them, so nothing is accepted. It reports no
+  `gatewayKeys`: that is how the control plane knows the workspace cannot
+  serve service accounts yet.
+- **Fail closed.** A missing `enabled` means disabled, a secret slot must say
+  `expiresAt` or `neverExpires`, and an account that fails `Validate` is
+  treated as absent, which revokes it.
+
+The secret format, the hash and a known-answer vector are in
+[`proto/agent.proto`](../proto/agent.proto) under `ServiceAccountSecret`, and
+in Go as `clusterspec.NewServiceAccountSecret`,
+`clusterspec.HashServiceAccountSecret` and `ServiceAccountSpec.Accepts`.
 
 ## The CI backward-compatibility gate
 

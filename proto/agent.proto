@@ -43,13 +43,16 @@ message ClusterStatus {
   int64  timestamp  = 4; // Unix seconds
 }
 
-// ClusterSpec is the compute desired state (Go: clusterspec.ClusterSpec).
-// Only compute shape, plus the IdP subject that owns a tool session, may
-// appear here: no table, schema or query fields, results or credentials.
+// ClusterSpec is the workspace's desired state (Go: clusterspec.ClusterSpec).
+// Only compute shape, the IdP subject that owns a tool session, and the
+// service accounts the gateway accepts (client IDs, display names and secret
+// hashes) may appear here: no table, schema or query fields, results,
+// secrets or other credentials.
 message ClusterSpec {
-  repeated WarehouseSpec    warehouses     = 1;
-  repeated SparkClusterSpec spark_clusters = 2;
-  repeated ToolSessionSpec  tool_sessions  = 3;
+  repeated WarehouseSpec      warehouses       = 1;
+  repeated SparkClusterSpec   spark_clusters   = 2;
+  repeated ToolSessionSpec    tool_sessions    = 3;
+  repeated ServiceAccountSpec service_accounts = 4; // none: the gateway accepts no machine credentials
 }
 
 message WarehouseSpec {
@@ -97,15 +100,84 @@ message ToolSessionSpec {
   int32  idle_timeout_mins = 6;
 }
 
-// ObservedClusterStatus is the observed compute state (Go:
-// clusterspec.ClusterStatus). Metadata only: phases, messages and the agent's
-// version, never query data.
+// ServiceAccountSpec is one machine identity the gateway accepts with
+// "Authorization: Basic <client_id>:<secret>" (Go:
+// clusterspec.ServiceAccountSpec). It carries no secret, only hashes of it,
+// and no network restriction. Removing an account revokes it; an account the
+// agent finds malformed is treated as removed.
+message ServiceAccountSpec {
+  string                        client_id    = 1; // "svc-" + lowercase RFC 1123 label, at most 63 chars in all
+  string                        display_name = 2; // 1-128 chars, no control characters
+  bool                          enabled      = 3; // missing means disabled
+  repeated ServiceAccountSecret secrets      = 4; // at most 2: current and next, for rotation without downtime
+}
+
+// ServiceAccountSecret is one secret slot. The gateway accepts a secret when
+// the account is enabled, the secret is well-formed, and it matches a slot
+// that has not expired.
+//
+// Secret format: "alm_svc_" + 43 base62 chars (256 bits of entropy) + a
+// 6-char base62 checksum, 57 chars in all. Base62 digits are 0-9, A-Z, a-z.
+// The checksum is CRC-32 (IEEE) of everything before it, as a big-endian
+// base62 number left-padded with '0'. The gateway refuses a secret that does
+// not have this form before hashing it.
+//
+// Hash (alg "hmac-sha256"): HMAC-SHA256 with the 16-byte salt as the key,
+// over the whole secret string. A fast hash is enough for a 256-bit secret.
+//
+// Known-answer vector:
+//   secret "alm_svc_0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefg3dA9UR"
+//   salt   "0123456789abcdef" (ASCII)
+//   hash   257608273c71783ca1c5e3d3d2132304d54ae089e399ad2de929832322af8455 (hex)
+message ServiceAccountSecret {
+  string alg           = 1; // "hmac-sha256"; a slot with an unknown alg never matches
+  bytes  salt          = 2; // 16 bytes; standard base64 on the wire
+  bytes  hash          = 3; // 32 bytes; standard base64 on the wire
+  string expires_at    = 4; // RFC 3339; exactly one of expires_at and never_expires
+  bool   never_expires = 5;
+}
+
+// ObservedClusterStatus is the observed state (Go:
+// clusterspec.ClusterStatus). Metadata only: phases, messages, the agent's
+// version, the gateway's public keys and service-account last use, never
+// query data.
 message ObservedClusterStatus {
-  repeated WorkloadStatus    warehouses          = 1;
-  repeated WorkloadStatus    spark_clusters      = 2;
-  repeated ToolSessionStatus tool_sessions       = 3;
-  string                     last_reconcile_time = 4; // RFC 3339
-  string                     agent_version       = 5;
+  repeated WorkloadStatus       warehouses          = 1;
+  repeated WorkloadStatus       spark_clusters      = 2;
+  repeated ToolSessionStatus    tool_sessions       = 3;
+  string                        last_reconcile_time = 4; // RFC 3339
+  string                        agent_version       = 5;
+  JWKS                          gateway_keys        = 6; // missing: the agent cannot serve service accounts
+  repeated ServiceAccountStatus service_accounts    = 7;
+}
+
+// JWKS is the gateway's public signing keys (RFC 7517). The gateway signs
+// private_key_jwt client assertions to Keycloak with one of them; the control
+// plane registers the set on each service account's Keycloak client, so
+// Keycloak stores no secret for it. Two keys during a rotation; Keycloak
+// picks by kid.
+message JWKS {
+  repeated JWK keys = 1; // 1-2 keys, kids unique
+}
+
+// JWK is a public EC P-256 key for ES256. There is no private-key member.
+message JWK {
+  string kty = 1; // "EC"
+  string crv = 2; // "P-256"
+  string x   = 3; // base64url, no padding, 32 bytes
+  string y   = 4; // base64url, no padding, 32 bytes
+  string kid = 5;
+  string use = 6; // empty or "sig"
+  string alg = 7; // empty or "ES256"
+}
+
+// ServiceAccountStatus is the last use of one service account. The control
+// plane keeps the latest last_used_at it has seen, since an agent that
+// restarts may report an older one or none.
+message ServiceAccountStatus {
+  string client_id    = 1;
+  string last_used_at = 2; // RFC 3339: when the gateway last accepted the account's secret
+  string last_used_ip = 3; // that request's client IP, IPv4 or IPv6, no port
 }
 
 message WorkloadStatus {

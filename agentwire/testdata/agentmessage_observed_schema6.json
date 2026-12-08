@@ -1,0 +1,33 @@
+{
+  "observed": {
+    "warehouses": [
+      {"id": "wh-1", "name": "analytics", "phase": "running", "message": "ready"}
+    ],
+    "sparkClusters": [
+      {"id": "spark-1", "name": "etl", "phase": "starting", "message": "scheduling"}
+    ],
+    "toolSessions": [
+      {"id": "k5cq3ucoi4mxvwcbbq7rsgfz3e", "phase": "running", "message": "ready"},
+      {"id": "q2w7nb4xk3ldyh6ru5vapzeoti", "phase": "error", "message": "unknown size \"huge\" for tool \"marimo\""},
+      {"id": "m3rhyt6pwz2jxk4ocv5ehalqnu", "phase": "stopped", "message": "stopped after 60 minutes idle", "reason": "idle"}
+    ],
+    "lastReconcileTime": "2026-11-26T10:00:00Z",
+    "agentVersion": "0.4.0",
+    "gatewayKeys": {
+      "keys": [
+        {
+          "kty": "EC",
+          "crv": "P-256",
+          "x": "ftnkUgCMgDpCbhLtwTQm06XYAvghqW20Biy3y97E2bA",
+          "y": "zRlfgap1bmSGzt41mKIDMxzkVDDAF-abGCFVXZaZljU",
+          "kid": "gw-2026-12",
+          "use": "sig",
+          "alg": "ES256"
+        }
+      ]
+    },
+    "serviceAccounts": [
+      {"clientId": "svc-dbt-nightly", "lastUsedAt": "2026-12-08T03:00:12Z", "lastUsedIp": "203.0.113.7"}
+    ]
+  }
+}

@@ -13,6 +13,7 @@ import (
 
 	"github.com/allodium-co/contract/agentpb"
 	"github.com/allodium-co/contract/agentpbtest"
+	"github.com/allodium-co/contract/clusterspec"
 )
 
 var builders = []struct {
@@ -20,9 +21,9 @@ var builders = []struct {
 	build  func() *agentpb.AgentMessage
 	golden string
 }{
-	{"DesiredFrame", agentpbtest.DesiredFrame, "agentmessage_desired_schema3.json"},
+	{"DesiredFrame", agentpbtest.DesiredFrame, "agentmessage_desired_schema6.json"},
 	{"StatusFrame", agentpbtest.StatusFrame, "agentmessage_status.json"},
-	{"ObservedFrame", agentpbtest.ObservedFrame, "agentmessage_observed_schema3.json"},
+	{"ObservedFrame", agentpbtest.ObservedFrame, "agentmessage_observed_schema6.json"},
 	{"UsageFrame", agentpbtest.UsageFrame, "agentmessage_usage_schema4.json"},
 	{"UsageAckFrame", agentpbtest.UsageAckFrame, "agentmessage_usageack.json"},
 }
@@ -129,6 +130,38 @@ func TestDesiredFrameIsValid(t *testing.T) {
 		if err := s.Validate(); err != nil {
 			t.Errorf("tool session %s: %v", s.ID, err)
 		}
+	}
+	for _, a := range spec.ServiceAccounts {
+		if err := a.Validate(); err != nil {
+			t.Errorf("service account %s: %v", a.ClientID, err)
+		}
+	}
+}
+
+func TestDesiredFrameServiceAccounts(t *testing.T) {
+	accounts := agentpbtest.DesiredFrame().Desired.ServiceAccounts
+	enabled, disabled := accounts[0], accounts[1]
+	beforeExpiry := time.Date(2027, 3, 7, 0, 0, 0, 0, time.UTC)
+	afterExpiry := time.Date(2027, 3, 8, 0, 0, 0, 0, time.UTC)
+	cases := []struct {
+		name    string
+		account clusterspec.ServiceAccountSpec
+		secret  string
+		now     time.Time
+		want    bool
+	}{
+		{"first slot", enabled, agentpbtest.TestServiceAccountSecret, beforeExpiry, true},
+		{"first slot expired", enabled, agentpbtest.TestServiceAccountSecret, afterExpiry, false},
+		{"second slot", enabled, agentpbtest.TestServiceAccountSecret2, afterExpiry, true},
+		{"disabled account", disabled, agentpbtest.TestServiceAccountSecret, time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), false},
+	}
+	for _, tc := range cases {
+		if got := tc.account.Accepts(tc.secret, tc.now); got != tc.want {
+			t.Errorf("%s: Accepts = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+	if err := agentpbtest.ObservedFrame().Observed.GatewayKeys.Validate(); err != nil {
+		t.Errorf("ObservedFrame gateway keys: %v", err)
 	}
 }
 

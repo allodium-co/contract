@@ -4,10 +4,13 @@
 // this desired state onto its internal ClusterSpec CRD. This is the single
 // source of truth — both planes reference it, so the schema cannot drift.
 //
-// Boundary invariant: only compute shape is permitted here (sizes, replica
-// bounds, package coordinates), plus the IdP subject that owns a tool session.
-// No table/schema/column references, query text, results or credentials ever
-// appear in these types.
+// Boundary invariant: desired state is compute shape (sizes, replica bounds,
+// package coordinates), the IdP subject that owns a tool session, and the
+// service accounts the gateway accepts, as client IDs, display names and
+// secret hashes. Observed state adds phases, the gateway's public keys and
+// when and from which IP each service account was last used. No
+// table/schema/column references, query text, results, secrets or other
+// credentials ever appear in these types.
 //
 // The agent Validate()s every spec before building Kubernetes objects — its
 // defense against a malformed or compromised control plane (architecture
@@ -43,15 +46,18 @@ func checkSize(field, value string, pattern *regexp.Regexp, want string) error {
 	return fmt.Errorf("%s %q is not %s", field, value, want)
 }
 
-// ClusterSpec is the compute desired state: the named Trino warehouses and Spark
-// clusters a tenant has deployed, and its users' tool sessions. There is no always-on default compute — every
-// cluster is tenant-declared from a t-shirt size or a custom shape. Only compute
-// shape is permitted here — no table, schema, or query-result fields (boundary
-// invariant, T1).
+// ClusterSpec is the workspace's desired state: the named Trino warehouses and
+// Spark clusters a tenant has deployed, its users' tool sessions, and its
+// service accounts. There is no always-on default compute — every cluster is
+// tenant-declared from a t-shirt size or a custom shape. No table, schema, or
+// query-result fields (boundary invariant, T1).
 type ClusterSpec struct {
 	Warehouses    []WarehouseSpec    `json:"warehouses,omitempty"`
 	SparkClusters []SparkClusterSpec `json:"sparkClusters,omitempty"`
 	ToolSessions  []ToolSessionSpec  `json:"toolSessions,omitempty"`
+	// ServiceAccounts are the machine identities the gateway accepts. None
+	// means the gateway accepts no machine credentials.
+	ServiceAccounts []ServiceAccountSpec `json:"serviceAccounts,omitempty"`
 }
 
 // WarehouseSpec is the constrained compute schema the control plane may send to

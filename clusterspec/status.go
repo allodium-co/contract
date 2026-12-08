@@ -39,14 +39,23 @@ func ParsePhase(s string) Phase {
 }
 
 // ClusterStatus is the observed state the agent writes back (to the CRD status,
-// read by the control plane). It is metadata only — phases, counts, and the
-// agent's version — never query data.
+// read by the control plane). It is metadata only — phases, counts, the
+// agent's version, the gateway's public keys and service-account last use —
+// never query data.
 type ClusterStatus struct {
 	Warehouses        []WarehouseStatus    `json:"warehouses,omitempty"`
 	SparkClusters     []SparkClusterStatus `json:"sparkClusters,omitempty"`
 	ToolSessions      []ToolSessionStatus  `json:"toolSessions,omitempty"`
 	LastReconcileTime string               `json:"lastReconcileTime,omitempty"`
 	AgentVersion      string               `json:"agentVersion,omitempty"`
+	// GatewayKeys are the public keys the gateway signs its Keycloak client
+	// assertions with. An agent that reports none cannot serve service
+	// accounts yet.
+	GatewayKeys *JWKS `json:"gatewayKeys,omitempty"`
+	// ServiceAccounts holds the last use of each service account the gateway
+	// has accepted a secret for. An account that has not been used since the
+	// agent started may be missing.
+	ServiceAccounts []ServiceAccountStatus `json:"serviceAccounts,omitempty"`
 }
 
 type WarehouseStatus struct {
