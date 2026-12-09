@@ -21,6 +21,8 @@ type FakeControlPlane struct {
 	lis    net.Listener
 	frames *recorder
 
+	acksOnReceive bool
+
 	mu       sync.Mutex
 	streams  []*AgentStream
 	accepted int
@@ -38,6 +40,8 @@ func NewFakeControlPlane(t testing.TB, opts ...grpc.ServerOption) *FakeControlPl
 		lis:     lis,
 		frames:  newRecorder(),
 		arrived: make(chan struct{}),
+
+		acksOnReceive: asksForAckOnReceive(opts),
 	}
 	agentpb.RegisterAgentServiceServer(f.srv, (*fakeAgentService)(f))
 	go func() { _ = f.srv.Serve(lis) }()
@@ -114,6 +118,10 @@ func (svc *fakeAgentService) StreamCommands(stream agentpb.AgentService_StreamCo
 			}
 			f.frames.add(m)
 			s.frames.add(m)
+			if err := f.ackOnReceipt(s, m); err != nil {
+				recvErr <- err
+				return
+			}
 		}
 	}()
 
