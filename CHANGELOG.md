@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/allodium-co/contract/compare/v0.7.0...v0.8.0) (2026-12-09)
+
+
+### Features
+
+* **agentpbtest:** the fake control plane can ack a usage sample on receipt (ALL-737) ([a492b30](https://github.com/allodium-co/contract/commit/a492b30ea75a042dc718eb4f4270c22e581be3b5))
+
 ## [0.7.0](https://github.com/allodium-co/contract/compare/v0.6.0...v0.7.0) (2026-12-08)
 
 
