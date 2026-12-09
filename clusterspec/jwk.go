@@ -12,6 +12,13 @@ const maxKidLen = 128
 
 const MaxGatewayKeys = 2
 
+const (
+	JWKKeyTypeEC = "EC"
+	JWKCurveP256 = "P-256"
+	JWKUseSig    = "sig"
+	JWKAlgES256  = "ES256"
+)
+
 type JWKS struct {
 	Keys []JWK `json:"keys"`
 }
@@ -47,16 +54,16 @@ func (s *JWKS) Validate() error {
 }
 
 func (k JWK) Validate() error {
-	if k.Kty != "EC" || k.Crv != "P-256" {
+	if k.Kty != JWKKeyTypeEC || k.Crv != JWKCurveP256 {
 		return fmt.Errorf("kty %q crv %q, want EC P-256", k.Kty, k.Crv)
 	}
 	if k.Kid == "" || len(k.Kid) > maxKidLen || strings.IndexFunc(k.Kid, func(r rune) bool { return r < '!' || r > '~' }) >= 0 {
 		return fmt.Errorf("kid must be 1-%d printable ASCII characters", maxKidLen)
 	}
-	if k.Use != "" && k.Use != "sig" {
+	if k.Use != "" && k.Use != JWKUseSig {
 		return fmt.Errorf("use %q, want sig", k.Use)
 	}
-	if k.Alg != "" && k.Alg != "ES256" {
+	if k.Alg != "" && k.Alg != JWKAlgES256 {
 		return fmt.Errorf("alg %q, want ES256", k.Alg)
 	}
 	x, err := coordinate("x", k.X)

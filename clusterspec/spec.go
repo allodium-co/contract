@@ -5,7 +5,13 @@ import (
 	"regexp"
 )
 
-var validWorkerModes = map[string]bool{"": true, "none": true, "static": true, "keda": true}
+const (
+	WorkerModeNone   = "none"
+	WorkerModeStatic = "static"
+	WorkerModeKEDA   = "keda"
+)
+
+var validWorkerModes = map[string]bool{"": true, WorkerModeNone: true, WorkerModeStatic: true, WorkerModeKEDA: true}
 
 var (
 	trinoDataSize   = regexp.MustCompile(`^[0-9]+(\.[0-9]+)?(B|kB|MB|GB|TB|PB)$`)
@@ -57,7 +63,7 @@ func (w WarehouseSpec) Validate() error {
 	if w.HeapSizeGb < 1 {
 		return fmt.Errorf("heap_size_gb must be at least 1")
 	}
-	hasWorkers := w.WorkerMode == "static" || w.WorkerMode == "keda"
+	hasWorkers := w.WorkerMode == WorkerModeStatic || w.WorkerMode == WorkerModeKEDA
 	if hasWorkers && w.WorkerHeapSizeGb < 1 {
 		return fmt.Errorf("worker_heap_size_gb must be at least 1 when workers are enabled")
 	}
