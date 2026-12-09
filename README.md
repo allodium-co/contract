@@ -97,6 +97,31 @@ desired, err := agent.WaitForDesired(ctx)
 Every wait takes a context, so bound it with a timeout. Both fakes shut down
 when the test ends.
 
+### A usage ack can arrive before the send returns
+
+The control plane may ack a usage sample before the agent's `Send` of it has
+returned ([the `UsageAck` rules](docs/wire-messages.md)). Two options make that
+ordering happen every time in a test, not only under load:
+
+- `NewFakeControlPlane(t, agentpbtest.AckOnReceive())` acks each `UsageReport`
+  on its stream the moment the frame arrives, before reading the next one.
+- `agentpbtest.HoldUsageSendUntilAckHandled()` is a dial option for the agent
+  under test. A `Send` of a usage frame returns only after the agent's
+  receive loop has received that sample's `UsageAck` and has called `Recv`
+  again, so it has finished handling the ack. If the stream ends or its
+  context is cancelled while `Send` is held, it returns `ErrStreamEnded`
+  wrapping the status. Other frames are not held.
+
+Together they make the agent handle the ack before `Send` returns.
+That holds for any agent that handles each frame before it calls `Recv` again.
+An agent that records a sample as sent only after `Send` returns then misses
+the ack every time, and its test fails.
+
+```go
+cp := agentpbtest.NewFakeControlPlane(t, agentpbtest.AckOnReceive())
+go runAgentUnderTest(ctx, cp.Addr(), agentpbtest.HoldUsageSendUntilAckHandled())
+```
+
 ## Versioning & compatibility
 
 - **Additive-only.** Fields may be added; a field's name, JSON tag, or type is
