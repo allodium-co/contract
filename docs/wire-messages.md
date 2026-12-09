@@ -16,10 +16,18 @@ on the wire, or when a field's listed values differ from its constants.
 ## The wire
 
 `agentpb` and `clusterspec` are hand-written: there is no protoc and no
-generated code. `agentpb` registers a JSON codec under the name `proto`, so
-grpc-go sends `encoding/json` instead of the protobuf wire format. Both planes
-import the same packages. JSON tags are stable and the schema only grows by
-adding fields.
+generated code. Every frame is `encoding/json`, never the protobuf wire format.
+Both planes import the same packages. JSON tags are stable and the schema only
+grows by adding fields.
+
+`agentpb` registers its JSON codec under two names. Under `json`
+(`agentpb.ContentSubtype`) the stream announces `application/grpc+json`; a
+client asks for it with
+`grpc.WithDefaultCallOptions(grpc.CallContentSubtype(agentpb.ContentSubtype))`.
+Under `proto` it replaces grpc-go's default protobuf codec, so a client that
+asks for nothing still sends JSON while announcing `application/grpc`. The
+control plane accepts both. The `proto` registration is going away: an agent
+must send under `json`.
 
 Field names are the JSON tags, and their case is not uniform: `agentpb` and
 `clusterspec.WarehouseSpec` use snake_case, the rest of `clusterspec`
