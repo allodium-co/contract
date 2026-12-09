@@ -19,7 +19,7 @@ controlplane ─X→ dataplane (wire only, no code dependency)
 
 | Path | What it is |
 |------|-----------|
-| [`agentpb/`](./agentpb) | The message types + codec: `ClusterCommand`, `ClusterStatus`, `AgentMessage`, and their JSON (de)serialization. Hand-written — the wire is JSON, not compiled protobuf. |
+| [`agentpb/`](./agentpb) | The stream's message types (`AgentMessage`, `ClusterStatus`, `UsageReport`, `UsageAck`), their allowed values (`values.go`) and the JSON codec. Hand-written — the wire is JSON, not compiled protobuf. |
 | [`clusterspec/`](./clusterspec) | Desired-state (`ClusterSpec`) and observed-status (`ClusterStatus`) schema — the single source of truth that replaced the old CRD mirrors. Also the service-account secret format and hash both planes share. |
 | [`agentpbtest/`](./agentpbtest) | Test fakes of both ends of the stream, `FakeControlPlane` and `FakeAgent`, plus builders for a valid frame of each payload variant. For the planes' tests only. |
 | [`agentwire/`](./agentwire) | Version-skew policy in code: `MinSupportedAgentVersion`, semver classification, and the **golden round-trip test** that fails CI on any breaking wire change. |
@@ -29,9 +29,10 @@ controlplane ─X→ dataplane (wire only, no code dependency)
 
 The wire is **hand-written JSON** — no protobuf/buf codegen.
 The agent dials outbound and opens one long-lived bidirectional stream; the
-control plane pushes `ClusterCommand` frames, the agent replies with
-`ClusterStatus`. See [`proto/agent.proto`](./proto/agent.proto) for the frame
-shapes and [`agentpb/`](./agentpb) for the authoritative Go definitions.
+control plane pushes desired state and usage acks, the agent sends heartbeats,
+observed state and usage reports. What each message and field means is in
+[`docs/wire-messages.md`](./docs/wire-messages.md), which a test keeps in step
+with the authoritative Go definitions in [`agentpb/`](./agentpb).
 
 ## Testing a plane against the other end
 
