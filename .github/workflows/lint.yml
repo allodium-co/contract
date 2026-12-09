@@ -18,4 +18,4 @@ jobs:
           cache-dependency-path: go.sum
 
       - name: No Go comments but directives
-        run: go run github.com/allodium-co/crap/cmd/nocomments@cd54d2150817fd4e00296876f77d2ab03cda7db2
+        run: go run github.com/allodium-co/crap/cmd/nocomments@96529118ee2e32586813a600750d7de8d83e18a0
