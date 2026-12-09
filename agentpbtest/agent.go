@@ -22,6 +22,7 @@ type FakeAgent struct {
 	cancel context.CancelFunc
 	frames *recorder
 	done   chan struct{}
+	err    error
 
 	sendMu sync.Mutex
 }
@@ -43,7 +44,10 @@ func WithDialOptions(opts ...grpc.DialOption) AgentOption {
 
 func NewFakeAgent(t testing.TB, target string, opts ...AgentOption) *FakeAgent {
 	t.Helper()
-	cfg := agentConfig{dialOpts: []grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())}}
+	cfg := agentConfig{dialOpts: []grpc.DialOption{
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithDefaultCallOptions(grpc.CallContentSubtype(agentpb.ContentSubtype)),
+	}}
 	for _, opt := range opts {
 		opt(&cfg)
 	}
@@ -76,10 +80,11 @@ func NewFakeAgent(t testing.TB, target string, opts ...AgentOption) *FakeAgent {
 }
 
 func (a *FakeAgent) recvLoop() {
-	defer close(a.done)
 	for {
 		m, err := a.stream.Recv()
 		if err != nil {
+			a.err = err
+			close(a.done)
 			a.frames.end(err)
 			return
 		}
@@ -93,7 +98,7 @@ func (a *FakeAgent) Send(msg *agentpb.AgentMessage) error {
 	err := a.stream.Send(msg)
 	if errors.Is(err, io.EOF) {
 		<-a.done
-		return endedError("before the frame was sent", a.frames.endErr())
+		return endedError("before the frame was sent", a.err)
 	}
 	if err != nil {
 		return fmt.Errorf("agentpbtest: send: %w", err)
@@ -148,7 +153,7 @@ func (a *FakeAgent) Done() <-chan struct{} { return a.done }
 func (a *FakeAgent) Err() error {
 	select {
 	case <-a.done:
-		return a.frames.endErr()
+		return a.err
 	default:
 		return nil
 	}

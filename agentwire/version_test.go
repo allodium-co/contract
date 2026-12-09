@@ -35,7 +35,9 @@ func TestClassifyAgentVersion(t *testing.T) {
 		in   string
 		want Support
 	}{
-		{"0.1.0", SupportOK},
+		{"0.2.0", SupportOK},
+		{"0.1.9", SupportTooOld},
+		{"0.1.0", SupportTooOld},
 		{"v0.3.0", SupportOK},
 		{"1.0.0", SupportOK},
 		{"0.0.9", SupportTooOld},

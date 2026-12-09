@@ -8,15 +8,12 @@ import (
 
 const ContentSubtype = "json"
 
-const replacesGRPCDefaultProtoCodec = "proto"
-
 func init() {
-	encoding.RegisterCodec(jsonCodec{name: ContentSubtype})
-	encoding.RegisterCodec(jsonCodec{name: replacesGRPCDefaultProtoCodec})
+	encoding.RegisterCodec(jsonCodec{})
 }
 
-type jsonCodec struct{ name string }
+type jsonCodec struct{}
 
 func (jsonCodec) Marshal(v interface{}) ([]byte, error)      { return json.Marshal(v) }
 func (jsonCodec) Unmarshal(data []byte, v interface{}) error { return json.Unmarshal(data, v) }
-func (c jsonCodec) Name() string                             { return c.name }
+func (jsonCodec) Name() string                               { return ContentSubtype }

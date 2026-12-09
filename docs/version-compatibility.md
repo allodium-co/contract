@@ -54,7 +54,7 @@ releases** behind it:
 The window is expressed in code as two constants in the shared contract module
 so control plane and agent cannot disagree:
 
-- `MinSupportedAgentVersion` — the enforced floor (currently `0.1.0`).
+- `MinSupportedAgentVersion` — the enforced floor (currently `0.2.0`).
 - `SupportWindowMinors` — the descriptive width of the window (`2` = N-2).
 
 Classification is a pure function, `agentwire.ClassifyAgentVersion(reported)`,
@@ -70,6 +70,17 @@ to upgrade. Flipping `SupportTooOld` to a hard connection reject is a deliberate
 future step, gated on: (a) a customer-facing upgrade-notice path, and (b)
 confidence that no supported customer is pinned below the floor. Track it as a
 follow-up before GA.
+
+### The floor at `0.2.0`: agents that send without `json`
+
+Agent 0.1.0 sends its JSON frames as `application/grpc`, relying on `agentpb`
+replacing grpc-go's `proto` codec. Agent 0.2.0 is the first to send under the
+`json` content-subtype ([wire-messages.md](wire-messages.md#the-wire)), and
+`agentpb` no longer registers anything under `proto`. So a 0.1.0 agent can no
+longer connect: the control plane admits its handshake as `SupportTooOld`, then
+the stream fails on the first frame in either direction, because the control
+plane encodes and decodes it as protobuf. Upgrading the agent to
+0.2.0 or later is the only fix.
 
 ### Raising the floor
 
