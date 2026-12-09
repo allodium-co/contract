@@ -5,7 +5,7 @@
 
 *                   @allodium-co/contract
 
-# The proto definitions and desired-state schema are the most sensitive surface.
+# The wire types and their documentation are the most sensitive surface.
 /agentpb/           @allodium-co/contract
 /clusterspec/       @allodium-co/contract
-*.proto             @allodium-co/contract
+/docs/wire-messages.md @allodium-co/contract

@@ -91,15 +91,16 @@ The JSON message schema is the two type groups in this module:
   `SparkClusterStatus`, `ToolSessionStatus`, `ServiceAccountStatus`, `JWKS`,
   `JWK`.
 
-The spec doc [`proto/agent.proto`](../proto/agent.proto) is a
-human-readable mirror of the same contract and follows the same rules.
+What each field means is in [wire-messages.md](wire-messages.md), which a
+test keeps in step with these types.
 
 **Allowed (additive, no version negotiation needed):**
 
 - Add a new optional field (`,omitempty`) to any message.
 - Add a new message type or a new `AgentMessage` payload variant.
 - Add a new enum-like string value where the reader already tolerates unknowns
-  (e.g. a new `ResourceType`, a new `worker_mode` — validated as an open set).
+  (e.g. a new `ResourceType`). `worker_mode` is not one: an agent refuses a
+  warehouse whose `worker_mode` it does not know.
 
 **Forbidden (breaking — requires the deprecation process):**
 
@@ -142,10 +143,11 @@ Machine access needs both planes on contract v0.7.0 or later.
   up with `JWKS.Validate` and `ServiceAccountStatus.Validate` before storing
   it.
 
-The secret format, the hash and a known-answer vector are in
-[`proto/agent.proto`](../proto/agent.proto) under `ServiceAccountSecret`, and
-in Go as `clusterspec.NewServiceAccountSecret`,
-`clusterspec.HashServiceAccountSecret` and `ServiceAccountSpec.Accepts`.
+The secret format and the hash are in
+[wire-messages.md](wire-messages.md#service-account-secrets), the known-answer
+vector in `TestServiceAccountSecretVector`, and in Go as
+`clusterspec.NewServiceAccountSecret`, `clusterspec.HashServiceAccountSecret`
+and `ServiceAccountSpec.Accepts`.
 
 ## The CI backward-compatibility gate
 

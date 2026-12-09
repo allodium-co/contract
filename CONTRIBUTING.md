@@ -34,11 +34,13 @@ reject any field that widens what may cross the boundary.
 
 1. **Open an issue first** for anything beyond a typo — describe the field, the
    compatibility impact, and the boundary impact.
-2. **Edit the `.proto` and/or the desired-state JSON schema**, then regenerate
-   stubs with the checked-in toolchain (do not hand-edit generated code).
-3. **Run the checks:** `go build ./...`, `go vet ./...`, `go test ./...`, and the
+2. **Edit the Go types** in `agentpb` or `clusterspec`: they are the schema,
+   hand-written, with no code generation. Give a fixed set of values
+   constants, and add a golden file in `agentwire/testdata` for a new field.
+3. **Document the field** in `docs/wire-messages.md`: a row in its type's
+   section, with its values. A test fails until the page matches the types.
+4. **Run the checks:** `go build ./...`, `go vet ./...`, `go test ./...`, and the
    compatibility check that guards against non-additive changes.
-4. **Update the reference docs** if you added or clarified a field.
 5. **Open a PR** referencing the issue. By submitting, you agree your
    contribution is licensed under Apache-2.0 (see `LICENSE`).
 
