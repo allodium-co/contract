@@ -44,7 +44,10 @@ func WithDialOptions(opts ...grpc.DialOption) AgentOption {
 
 func NewFakeAgent(t testing.TB, target string, opts ...AgentOption) *FakeAgent {
 	t.Helper()
-	cfg := agentConfig{dialOpts: []grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())}}
+	cfg := agentConfig{dialOpts: []grpc.DialOption{
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithDefaultCallOptions(grpc.CallContentSubtype(agentpb.ContentSubtype)),
+	}}
 	for _, opt := range opts {
 		opt(&cfg)
 	}

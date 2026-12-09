@@ -26,6 +26,7 @@ func openStreamHoldingUsageSends(t *testing.T, addr string) agentpb.AgentService
 	t.Helper()
 	conn, err := grpc.NewClient(addr,
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithDefaultCallOptions(grpc.CallContentSubtype(agentpb.ContentSubtype)),
 		agentpbtest.HoldUsageSendUntilAckHandled())
 	if err != nil {
 		t.Fatalf("dial: %v", err)
@@ -199,6 +200,7 @@ func TestHeldUsageSendReturnsWhenTheStreamContextIsCancelled(t *testing.T) {
 	cp := agentpbtest.NewFakeControlPlane(t, agentpbtest.AckOnReceive())
 	conn, err := grpc.NewClient(cp.Addr(),
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithDefaultCallOptions(grpc.CallContentSubtype(agentpb.ContentSubtype)),
 		agentpbtest.HoldUsageSendUntilAckHandled())
 	if err != nil {
 		t.Fatalf("dial: %v", err)

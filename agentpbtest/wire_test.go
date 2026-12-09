@@ -1,6 +1,7 @@
 package agentpbtest_test
 
 import (
+	"encoding/json"
 	"reflect"
 	"testing"
 
@@ -82,56 +83,55 @@ func TestFakeAgentAgainstFakeControlPlane(t *testing.T) {
 	}
 }
 
-func TestFakeControlPlaneAcceptsEitherCodecName(t *testing.T) {
-	for _, tc := range []struct {
-		name            string
-		dialOpts        []grpc.DialOption
-		wantContentType string
-	}{
-		{
-			name:            "json content-subtype",
-			dialOpts:        []grpc.DialOption{grpc.WithDefaultCallOptions(grpc.CallContentSubtype(agentpb.ContentSubtype))},
-			wantContentType: "application/grpc+json",
-		},
-		{
-			name:            "no content-subtype",
-			wantContentType: "application/grpc",
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			ctx := testCtx(t)
-			cp := agentpbtest.NewFakeControlPlane(t)
-			agent := agentpbtest.NewFakeAgent(t, cp.Addr(), agentpbtest.WithDialOptions(tc.dialOpts...))
+type preContentSubtypeAgentCodec struct{}
 
-			if err := agent.SendUsage(agentpbtest.UsageFrame().Usage); err != nil {
-				t.Fatal(err)
-			}
-			stream, err := cp.Accept(ctx)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got := stream.Metadata().Get("content-type"); !reflect.DeepEqual(got, []string{tc.wantContentType}) {
-				t.Errorf("content-type = %v, want [%s]", got, tc.wantContentType)
-			}
-			up, err := stream.WaitFor(ctx, agentpbtest.HasUsage)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !reflect.DeepEqual(up, agentpbtest.UsageFrame()) {
-				t.Errorf("control plane received\n %+v\nwant\n %+v", up, agentpbtest.UsageFrame())
-			}
+func (preContentSubtypeAgentCodec) Marshal(v any) ([]byte, error) { return json.Marshal(v) }
+func (preContentSubtypeAgentCodec) Unmarshal(data []byte, v any) error {
+	return json.Unmarshal(data, v)
+}
+func (preContentSubtypeAgentCodec) Name() string { return "" }
 
-			want := agentpbtest.DesiredFrame().Desired
-			if err := stream.SendDesired(want); err != nil {
-				t.Fatal(err)
-			}
-			down, err := agent.WaitForDesired(ctx)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !reflect.DeepEqual(down, want) {
-				t.Errorf("agent received\n %+v\nwant\n %+v", down, want)
-			}
-		})
+func TestFakeAgentStreamIsGRPCJSON(t *testing.T) {
+	ctx := testCtx(t)
+	cp := agentpbtest.NewFakeControlPlane(t)
+	agentpbtest.NewFakeAgent(t, cp.Addr())
+
+	stream, err := cp.Accept(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := stream.Metadata().Get("content-type"), []string{"application/grpc+json"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("content-type = %v, want %v", got, want)
+	}
+}
+
+func TestFakeControlPlaneRejectsJSONSentWithoutContentSubtype(t *testing.T) {
+	ctx := testCtx(t)
+	cp := agentpbtest.NewFakeControlPlane(t)
+	agent := agentpbtest.NewFakeAgent(t, cp.Addr(), agentpbtest.WithDialOptions(
+		grpc.WithDefaultCallOptions(grpc.CallContentSubtype(""), grpc.ForceCodec(preContentSubtypeAgentCodec{})),
+	))
+
+	stream, err := cp.Accept(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := stream.Metadata().Get("content-type"), []string{"application/grpc"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("content-type = %v, want %v", got, want)
+	}
+	if err := agent.SendUsage(agentpbtest.UsageFrame().Usage); err != nil && status.Code(err) != codes.Internal {
+		t.Fatal(err)
+	}
+
+	select {
+	case <-agent.Done():
+	case <-ctx.Done():
+		t.Fatalf("stream is still open after a frame sent without a content-subtype; control plane decoded %d frames", len(cp.Received()))
+	}
+	if code := status.Code(agent.Err()); code != codes.Internal {
+		t.Errorf("agent saw %v, want Internal", agent.Err())
+	}
+	if got := cp.Received(); len(got) != 0 {
+		t.Errorf("control plane decoded %d frames sent without a content-subtype, want none: %+v", len(got), got)
 	}
 }

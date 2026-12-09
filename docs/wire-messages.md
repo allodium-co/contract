@@ -20,14 +20,11 @@ generated code. Every frame is `encoding/json`, never the protobuf wire format.
 Both planes import the same packages. JSON tags are stable and the schema only
 grows by adding fields.
 
-`agentpb` registers its JSON codec under two names. Under `json`
-(`agentpb.ContentSubtype`) the stream announces `application/grpc+json`; a
-client asks for it with
+`agentpb` registers its JSON codec under `json` (`agentpb.ContentSubtype`), and
+the stream announces `application/grpc+json`. An agent asks for it with
 `grpc.WithDefaultCallOptions(grpc.CallContentSubtype(agentpb.ContentSubtype))`.
-Under `proto` it replaces grpc-go's default protobuf codec, so a client that
-asks for nothing still sends JSON while announcing `application/grpc`. The
-control plane accepts both. The `proto` registration is going away: an agent
-must send under `json`.
+Importing `agentpb` leaves grpc-go's `proto` codec alone, so a frame sent
+without the `json` content-subtype is decoded as protobuf and the stream fails.
 
 Field names are the JSON tags, and their case is not uniform: `agentpb` and
 `clusterspec.WarehouseSpec` use snake_case, the rest of `clusterspec`

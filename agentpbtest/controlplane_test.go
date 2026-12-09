@@ -20,7 +20,9 @@ import (
 
 func openRawStream(t *testing.T, addr string, kv ...string) agentpb.AgentService_StreamCommandsClient {
 	t.Helper()
-	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := grpc.NewClient(addr,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithDefaultCallOptions(grpc.CallContentSubtype(agentpb.ContentSubtype)))
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
