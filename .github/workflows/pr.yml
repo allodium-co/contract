@@ -12,6 +12,12 @@ jobs:
       contents: read
     uses: ./.github/workflows/compat-check.yml
 
+  lint:
+    if: github.event.action != 'edited'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/lint.yml
+
   title-lint:
     # Skip title-lint on a plain commit push (`synchronize`): the PR title
     # didn't change, so there's nothing new to lint.
