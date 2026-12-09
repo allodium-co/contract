@@ -59,12 +59,6 @@ func (r *recorder) snapshot() []*agentpb.AgentMessage {
 	return append([]*agentpb.AgentMessage(nil), r.frames...)
 }
 
-func (r *recorder) endErr() error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.err
-}
-
 func (r *recorder) waitFor(ctx context.Context, match func(*agentpb.AgentMessage) bool) (*agentpb.AgentMessage, error) {
 	return r.waitFrom(ctx, 0, match)
 }

@@ -126,8 +126,9 @@ func (svc *fakeAgentService) StreamCommands(stream agentpb.AgentService_StreamCo
 	}()
 
 	err := s.serve(stream, recvErr)
-	s.frames.end(err)
+	s.err = err
 	close(s.done)
+	s.frames.end(err)
 	return err
 }
 
@@ -137,6 +138,7 @@ type AgentStream struct {
 	sends   chan sendRequest
 	closing chan error
 	done    chan struct{}
+	err     error
 }
 
 type sendRequest struct {
@@ -174,7 +176,7 @@ func (s *AgentStream) Send(msg *agentpb.AgentMessage) error {
 	case s.sends <- req:
 		return <-req.result
 	case <-s.done:
-		return endedError("before the frame was sent", s.frames.endErr())
+		return endedError("before the frame was sent", s.err)
 	}
 }
 
@@ -209,7 +211,7 @@ func (s *AgentStream) Done() <-chan struct{} { return s.done }
 func (s *AgentStream) Err() error {
 	select {
 	case <-s.done:
-		return s.frames.endErr()
+		return s.err
 	default:
 		return nil
 	}
