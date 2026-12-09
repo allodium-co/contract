@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.0](https://github.com/allodium-co/contract/compare/v0.8.0...v0.9.0) (2026-12-09)
+
+
+### Features
+
+* **agentpb:** register the JSON codec under "json" as well as "proto" (ALL-746) ([7e737db](https://github.com/allodium-co/contract/commit/7e737dbc875dc30fb945fcab73aed546a936b417))
+* **agentpb:** register the JSON codec under "json" as well as "proto" (ALL-746) ([e9a4764](https://github.com/allodium-co/contract/commit/e9a4764d96373a08ef3527277de26136524bbcb4))
+
 ## [0.8.0](https://github.com/allodium-co/contract/compare/v0.7.0...v0.8.0) (2026-12-09)
 
 
