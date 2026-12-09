@@ -8,12 +8,10 @@ import (
 
 const streamCommandsMethod = "/agent.v1.AgentService/StreamCommands"
 
-// AgentServiceServer is implemented by the control-plane gRPC server.
 type AgentServiceServer interface {
 	StreamCommands(AgentService_StreamCommandsServer) error
 }
 
-// AgentService_StreamCommandsServer is the server-side stream handle.
 type AgentService_StreamCommandsServer interface {
 	Send(*AgentMessage) error
 	Recv() (*AgentMessage, error)
@@ -51,17 +49,14 @@ var agentServiceDesc = grpc.ServiceDesc{
 	},
 }
 
-// RegisterAgentServiceServer registers the server implementation with a gRPC server.
 func RegisterAgentServiceServer(s grpc.ServiceRegistrar, srv AgentServiceServer) {
 	s.RegisterService(&agentServiceDesc, srv)
 }
 
-// AgentServiceClient is the client stub used by the agent.
 type AgentServiceClient interface {
 	StreamCommands(ctx context.Context, opts ...grpc.CallOption) (AgentService_StreamCommandsClient, error)
 }
 
-// AgentService_StreamCommandsClient is the client-side stream handle.
 type AgentService_StreamCommandsClient interface {
 	Send(*AgentMessage) error
 	Recv() (*AgentMessage, error)
@@ -70,7 +65,6 @@ type AgentService_StreamCommandsClient interface {
 
 type agentServiceClient struct{ cc grpc.ClientConnInterface }
 
-// NewAgentServiceClient creates a new client stub.
 func NewAgentServiceClient(cc grpc.ClientConnInterface) AgentServiceClient {
 	return &agentServiceClient{cc}
 }

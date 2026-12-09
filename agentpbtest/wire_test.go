@@ -11,10 +11,6 @@ import (
 	"github.com/allodium-co/contract/agentpbtest"
 )
 
-// TestFakeAgentAgainstFakeControlPlane runs a whole session between the two
-// fakes: connect with an identity, stream every agent-to-control-plane
-// payload up, acknowledge the usage sample and push desired state down, then
-// drop the agent.
 func TestFakeAgentAgainstFakeControlPlane(t *testing.T) {
 	ctx := testCtx(t)
 	cp := agentpbtest.NewFakeControlPlane(t)

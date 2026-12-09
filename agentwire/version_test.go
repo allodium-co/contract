@@ -31,15 +31,14 @@ func TestParseSemver(t *testing.T) {
 }
 
 func TestClassifyAgentVersion(t *testing.T) {
-	// Floor is MinSupportedAgentVersion ("0.1.0").
 	cases := []struct {
 		in   string
 		want Support
 	}{
-		{"0.1.0", SupportOK},     // exactly the floor
-		{"v0.3.0", SupportOK},    // inside the window
-		{"1.0.0", SupportOK},     // newer than the control plane — additive-only makes this safe
-		{"0.0.9", SupportTooOld}, // below the floor
+		{"0.1.0", SupportOK},
+		{"v0.3.0", SupportOK},
+		{"1.0.0", SupportOK},
+		{"0.0.9", SupportTooOld},
 		{"latest", SupportUnknown},
 		{"", SupportUnknown},
 		{"deadbeef", SupportUnknown},
@@ -51,9 +50,7 @@ func TestClassifyAgentVersion(t *testing.T) {
 	}
 }
 
-// TestMinSupportedIsParseable guards against a mis-edit of the floor constant
-// that would make ClassifyAgentVersion fail open for every agent.
-func TestMinSupportedIsParseable(t *testing.T) {
+func TestMinSupportedAgentVersionParsesSoTheFloorCannotFailOpen(t *testing.T) {
 	if _, ok := parseSemver(MinSupportedAgentVersion); !ok {
 		t.Fatalf("MinSupportedAgentVersion %q is not a valid semver", MinSupportedAgentVersion)
 	}

@@ -1,28 +1,5 @@
 package agentwire_test
 
-// This is the CI backward-compatibility gate for the control-plane<->agent wire
-// contract. The wire is hand-written JSON (no protobuf/buf), so the gate is a
-// golden round-trip test rather than `buf breaking`.
-//
-// The testdata/*.json files are FROZEN samples of what an OLDER peer emits — one
-// per AgentMessage payload variant, with every field of that generation
-// populated. For each, the test decodes the golden into the CURRENT Go types,
-// re-encodes, and asserts that every key/value present in the golden survived
-// the round trip (a superset check). That direction is exactly additive-only
-// discipline:
-//
-//   - Adding a field: the current types emit an extra key the golden lacks; the
-//     superset check ignores it. PASS — additive changes are allowed.
-//   - Removing / renaming a field: the golden's key is no longer produced by the
-//     current types, so it vanishes from the round trip. FAIL.
-//   - Retyping a field: the value fails to decode or comes back changed. FAIL.
-//
-// So the build breaks precisely on a breaking wire change, and old agents keep
-// decoding on a new control plane. Do NOT edit an existing golden to make a
-// failing test pass — that defeats the gate. To land an ADDITIVE change, leave
-// the goldens as-is (they pass); add a NEW golden only to freeze a new field as
-// a future baseline.
-
 import (
 	"encoding/json"
 	"fmt"
@@ -51,14 +28,11 @@ func TestWireGoldenBackwardCompat(t *testing.T) {
 				t.Fatalf("read %s: %v", f, err)
 			}
 
-			// The old wire frame as a generic tree.
 			var old map[string]any
 			if err := json.Unmarshal(raw, &old); err != nil {
 				t.Fatalf("golden %s is not valid JSON: %v", f, err)
 			}
 
-			// Decode into the current typed contract, then re-encode. A field that
-			// was removed/renamed/retyped cannot make this round trip intact.
 			var msg agentpb.AgentMessage
 			if err := json.Unmarshal(raw, &msg); err != nil {
 				t.Fatalf("current types cannot decode golden %s (breaking change?): %v", f, err)
@@ -81,9 +55,6 @@ func TestWireGoldenBackwardCompat(t *testing.T) {
 	}
 }
 
-// missingFrom reports the first path at which a key/value present in want is
-// absent or changed in got. It ignores keys present only in got (additive
-// fields). Empty string means want is fully contained in got.
 func missingFrom(want, got any, path string) string {
 	switch w := want.(type) {
 	case map[string]any:

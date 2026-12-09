@@ -8,41 +8,24 @@ import (
 	"strings"
 )
 
-// maxKidLen bounds a kid, which the control plane stores and writes to
-// Keycloak.
 const maxKidLen = 128
 
-// MaxGatewayKeys is the most keys the gateway reports: the one it signs with
-// and the one it is rotating to.
 const MaxGatewayKeys = 2
 
-// JWKS is a JSON Web Key Set (RFC 7517) of the gateway's public signing keys.
-// The gateway signs its private_key_jwt client assertions to Keycloak with
-// one of them, so Keycloak stores no secret for a service account's client;
-// the control plane registers the set on every service account client in the
-// workspace's realm, in the client's "jwks.string" attribute. During a
-// rotation the set holds both keys, and Keycloak picks one by the assertion's
-// kid.
 type JWKS struct {
 	Keys []JWK `json:"keys"`
 }
 
-// JWK is one public EC P-256 key for ES256. It has no member for the private
-// key, so a private key the gateway put in the frame by mistake is dropped
-// when the frame is decoded and never reaches the control plane.
 type JWK struct {
-	Kty string `json:"kty"`           // "EC"
-	Crv string `json:"crv"`           // "P-256"
-	X   string `json:"x"`             // base64url, no padding, 32 bytes
-	Y   string `json:"y"`             // base64url, no padding, 32 bytes
-	Kid string `json:"kid"`           // unique in the set, 1-128 printable ASCII
-	Use string `json:"use,omitempty"` // empty or "sig"
-	Alg string `json:"alg,omitempty"` // empty or "ES256"
+	Kty string `json:"kty"`
+	Crv string `json:"crv"`
+	X   string `json:"x"`
+	Y   string `json:"y"`
+	Kid string `json:"kid"`
+	Use string `json:"use,omitempty"`
+	Alg string `json:"alg,omitempty"`
 }
 
-// Validate rejects a set the control plane must not register: nil, empty,
-// more than MaxGatewayKeys keys, a repeated kid, or a key that fails
-// JWK.Validate.
 func (s *JWKS) Validate() error {
 	if s == nil || len(s.Keys) == 0 {
 		return errors.New("no keys")
@@ -63,8 +46,6 @@ func (s *JWKS) Validate() error {
 	return nil
 }
 
-// Validate rejects a key that is not an EC P-256 point usable for ES256
-// signatures, or that has no kid.
 func (k JWK) Validate() error {
 	if k.Kty != "EC" || k.Crv != "P-256" {
 		return fmt.Errorf("kty %q crv %q, want EC P-256", k.Kty, k.Crv)

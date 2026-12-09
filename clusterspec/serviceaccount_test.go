@@ -13,8 +13,6 @@ import (
 	"github.com/allodium-co/contract/clusterspec"
 )
 
-// Known-answer vector for implementations outside Go: the secret, its
-// checksum, and its hash under a fixed salt.
 const (
 	vectorSecret = "alm_svc_0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefg3dA9UR"
 	vectorSalt   = "0123456789abcdef"
@@ -226,8 +224,6 @@ func TestServiceAccountValidateRejects(t *testing.T) {
 	}
 }
 
-// A field missing from the wire must never widen access: no "enabled" is
-// disabled, and a slot with no expiry is malformed rather than "never".
 func TestServiceAccountMissingFieldsFailClosed(t *testing.T) {
 	raw := `{"clientId":"svc-a","displayName":"a","secrets":[{"alg":"hmac-sha256","salt":"MDEyMzQ1Njc4OWFiY2RlZg==","hash":"JXYIJzxxeDyhxePT0hMjBNVK4Injma0t6SmDIyKvhFU="}]}`
 	var a clusterspec.ServiceAccountSpec
@@ -252,8 +248,6 @@ func TestServiceAccountStatusOmitsUnsetFields(t *testing.T) {
 	}
 }
 
-// The wire carries exactly these fields. A new one needs a deliberate change
-// here, so nothing like a plaintext secret or a network list slips in.
 func TestServiceAccountWireFields(t *testing.T) {
 	cases := []struct {
 		typ  reflect.Type

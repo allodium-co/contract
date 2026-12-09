@@ -8,20 +8,8 @@ import (
 	"github.com/allodium-co/contract/clusterspec"
 )
 
-// The frame builders below return the newest frozen golden of each payload
-// variant in agentwire/testdata as Go values. A test pins each one to its
-// golden, so a builder is always a frame the wire contract has committed to.
-// Each call returns a fresh value: change any field to shape the frame a test
-// needs without affecting other tests.
-
 var goldenTime = time.Date(2026, 7, 14, 10, 0, 0, 0, time.UTC)
 
-// DesiredFrame is a control-plane-to-agent frame carrying full desired state:
-// one KEDA-scaled Trino warehouse, one Spark cluster, two tool sessions, one
-// running and one stopped, and two service accounts. The enabled account is
-// mid-rotation: its first slot accepts TestServiceAccountSecret until
-// 2099-03-08, and its second slot never expires. The other account is
-// disabled. Every spec in it passes its Validate method.
 func DesiredFrame() *agentpb.AgentMessage {
 	return &agentpb.AgentMessage{Desired: &clusterspec.ClusterSpec{
 		Warehouses: []clusterspec.WarehouseSpec{{
@@ -103,13 +91,8 @@ func DesiredFrame() *agentpb.AgentMessage {
 	}}
 }
 
-// TestServiceAccountSecret is the secret DesiredFrame's enabled account
-// accepts in its first slot, and the disabled account would accept if it
-// were enabled.
 const TestServiceAccountSecret = "alm_svc_0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefg3dA9UR"
 
-// TestServiceAccountSecret2 is the secret in the second slot of
-// DesiredFrame's enabled account, the one that never expires.
 const TestServiceAccountSecret2 = "alm_svc_zyxwvutsrqponmlkjihgfedcbaZYXWVUTSRQPONMLKJ3nnTpB"
 
 func mustBase64(s string) []byte {
@@ -120,7 +103,6 @@ func mustBase64(s string) []byte {
 	return b
 }
 
-// StatusFrame is an agent-to-control-plane liveness frame: the heartbeat.
 func StatusFrame() *agentpb.AgentMessage {
 	return &agentpb.AgentMessage{Status: &agentpb.ClusterStatus{
 		CommandID: "cmd-1",
@@ -130,11 +112,6 @@ func StatusFrame() *agentpb.AgentMessage {
 	}}
 }
 
-// ObservedFrame is an agent-to-control-plane frame carrying full observed
-// state: a running warehouse, a starting Spark cluster, three tool sessions
-// (one running, one failed and one the agent stopped for idleness), the
-// gateway's public key, and the last use of DesiredFrame's enabled service
-// account.
 func ObservedFrame() *agentpb.AgentMessage {
 	return &agentpb.AgentMessage{Observed: &clusterspec.ClusterStatus{
 		Warehouses: []clusterspec.WarehouseStatus{
@@ -167,8 +144,6 @@ func ObservedFrame() *agentpb.AgentMessage {
 	}}
 }
 
-// UsageFrame is an agent-to-control-plane usage sample: a Trino coordinator's
-// CPU and memory, GPU workers with a SKU, and an unattributed pod.
 func UsageFrame() *agentpb.AgentMessage {
 	return &agentpb.AgentMessage{Usage: &agentpb.UsageReport{
 		SampleID:     "s-1",
@@ -200,30 +175,20 @@ func UsageFrame() *agentpb.AgentMessage {
 	}}
 }
 
-// UsageAckFrame is a control-plane-to-agent frame acknowledging that the
-// sample UsageFrame carries has been stored.
 func UsageAckFrame() *agentpb.AgentMessage {
 	return &agentpb.AgentMessage{UsageAck: &agentpb.UsageAck{SampleID: "s-1"}}
 }
 
-// HasDesired matches a frame carrying desired state. It and the other Has
-// functions are ready-made matchers for WaitFor.
 func HasDesired(m *agentpb.AgentMessage) bool { return m.Desired != nil }
 
-// HasStatus matches a liveness (heartbeat) frame.
 func HasStatus(m *agentpb.AgentMessage) bool { return m.Status != nil }
 
-// HasObserved matches a frame carrying observed state.
 func HasObserved(m *agentpb.AgentMessage) bool { return m.Observed != nil }
 
-// HasUsage matches a usage sample.
 func HasUsage(m *agentpb.AgentMessage) bool { return m.Usage != nil }
 
-// HasUsageAck matches a usage acknowledgement for any sample.
 func HasUsageAck(m *agentpb.AgentMessage) bool { return m.UsageAck != nil }
 
-// AcksSample returns a matcher for the acknowledgement of the usage sample
-// with sampleID.
 func AcksSample(sampleID string) func(*agentpb.AgentMessage) bool {
 	return func(m *agentpb.AgentMessage) bool {
 		return m.UsageAck != nil && m.UsageAck.SampleID == sampleID

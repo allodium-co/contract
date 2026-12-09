@@ -18,8 +18,6 @@ import (
 	"github.com/allodium-co/contract/agentpbtest"
 )
 
-// openRawStream opens a stream with the plain agentpb client, so the
-// FakeControlPlane tests do not depend on FakeAgent.
 func openRawStream(t *testing.T, addr string, kv ...string) agentpb.AgentService_StreamCommandsClient {
 	t.Helper()
 	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
@@ -89,8 +87,6 @@ func TestFakeControlPlanePushesDesiredState(t *testing.T) {
 	}
 }
 
-// A frame the agentpb codec cannot encode must fail in the fake as it would
-// on the real wire.
 func TestFakeControlPlaneRejectsUnencodableFrame(t *testing.T) {
 	ctx := testCtx(t)
 	cp := agentpbtest.NewFakeControlPlane(t)
@@ -147,9 +143,6 @@ func TestFakeControlPlaneWaitForNextSkipsEarlierFrames(t *testing.T) {
 		}()
 		<-ready
 	}
-	// The waiters take their starting point when they start running. The
-	// pause lets them do so before the frame goes out; if one were late it
-	// would miss the frame and time out, never pass by returning the early one.
 	time.Sleep(50 * time.Millisecond)
 	if err := client.Send(agentpbtest.ObservedFrame()); err != nil {
 		t.Fatal(err)

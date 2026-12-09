@@ -28,8 +28,6 @@ var builders = []struct {
 	{"UsageAckFrame", agentpbtest.UsageAckFrame, "agentmessage_usageack.json"},
 }
 
-// testCtx bounds every wait in these tests, so a fake that never delivers
-// fails the test instead of hanging it.
 func testCtx(t *testing.T) context.Context {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
@@ -37,8 +35,6 @@ func testCtx(t *testing.T) context.Context {
 	return ctx
 }
 
-// A builder is only useful if it is a frame the contract has frozen: each one
-// must equal what the current types decode from its golden.
 func TestFramesMatchGoldens(t *testing.T) {
 	for _, b := range builders {
 		t.Run(b.name, func(t *testing.T) {
@@ -59,9 +55,6 @@ func TestFramesMatchGoldens(t *testing.T) {
 
 var goldenName = regexp.MustCompile(`^agentmessage_([a-z]+)(?:_schema(\d+))?\.json$`)
 
-// Each builder must follow the newest golden of its variant, so freezing a
-// new schema generation moves the builders with it; and every variant with a
-// golden must have a builder.
 func TestFramesUseNewestGoldens(t *testing.T) {
 	files, err := filepath.Glob(filepath.Join("..", "agentwire", "testdata", "agentmessage_*.json"))
 	if err != nil {
@@ -96,8 +89,6 @@ func TestFramesUseNewestGoldens(t *testing.T) {
 	}
 }
 
-// A payload variant added to AgentMessage without a builder would leave the
-// planes writing their own frames for it again.
 func TestFramesCoverEveryPayload(t *testing.T) {
 	msgType := reflect.TypeFor[agentpb.AgentMessage]()
 	for i := range msgType.NumField() {
