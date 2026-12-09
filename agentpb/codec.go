@@ -6,14 +6,17 @@ import (
 	"google.golang.org/grpc/encoding"
 )
 
-func init() {
-	encoding.RegisterCodec(jsonCodec{})
-}
+const ContentSubtype = "json"
 
 const replacesGRPCDefaultProtoCodec = "proto"
 
-type jsonCodec struct{}
+func init() {
+	encoding.RegisterCodec(jsonCodec{name: ContentSubtype})
+	encoding.RegisterCodec(jsonCodec{name: replacesGRPCDefaultProtoCodec})
+}
+
+type jsonCodec struct{ name string }
 
 func (jsonCodec) Marshal(v interface{}) ([]byte, error)      { return json.Marshal(v) }
 func (jsonCodec) Unmarshal(data []byte, v interface{}) error { return json.Unmarshal(data, v) }
-func (jsonCodec) Name() string                               { return replacesGRPCDefaultProtoCodec }
+func (c jsonCodec) Name() string                             { return c.name }
