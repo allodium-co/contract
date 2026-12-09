@@ -24,6 +24,7 @@ controlplane ─X→ dataplane (wire only, no code dependency)
 | [`agentpbtest/`](./agentpbtest) | Test fakes of both ends of the stream, `FakeControlPlane` and `FakeAgent`, plus builders for a valid frame of each payload variant. For the planes' tests only. |
 | [`agentwire/`](./agentwire) | Version-skew policy in code: `MinSupportedAgentVersion`, semver classification, and the **golden round-trip test** that fails CI on any breaking wire change. |
 | [`proto/agent.proto`](./proto/agent.proto) | Human-readable **spec** of the stream (not the compiled wire format). The Go types above are canonical; this documents them. |
+| [`cmd/nocomments/`](./cmd/nocomments) | A dev tool, not part of the wire contract: fails on any comment that is not a machine-read directive (`//go:build`, a reasoned `//nolint`, a shebang, …) and is not in the repo's baseline. Stdlib only, and nothing in the wire packages imports it. |
 
 ## Wire format
 
@@ -115,6 +116,20 @@ go get github.com/allodium-co/contract@v0.1.0
 
 Tags are **forward-only**: a published tag is never moved. A fix ships as the
 next patch (`v0.1.1`), always additively.
+
+Every Allodium repo pins the same release of the comment checker in its lint,
+run from the repo root over `git ls-files`:
+
+```bash
+go run github.com/allodium-co/contract/cmd/nocomments@vX.Y.Z -baseline .nocomments-baseline.json
+go run github.com/allodium-co/contract/cmd/nocomments@vX.Y.Z -baseline .nocomments-baseline.json -write-baseline
+```
+
+It prints `file:line: text` for each comment that is new against the baseline
+and a line for each baseline entry that no longer matches, and exits 1 for
+either, so the baseline only shrinks. Entries are keyed by file and a hash of
+the whitespace-normalised comment text, so moving a line does not churn it.
+`-stats` prints counts per language.
 
 ## License
 

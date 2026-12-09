@@ -36,8 +36,12 @@ reject any field that widens what may cross the boundary.
    compatibility impact, and the boundary impact.
 2. **Edit the `.proto` and/or the desired-state JSON schema**, then regenerate
    stubs with the checked-in toolchain (do not hand-edit generated code).
-3. **Run the checks:** `go build ./...`, `go vet ./...`, `go test ./...`, and the
-   compatibility check that guards against non-additive changes.
+3. **Run the checks:** `go build ./...`, `go vet ./...`, `go test ./...`, the
+   compatibility check that guards against non-additive changes, and
+   `go run ./cmd/nocomments -baseline .nocomments-baseline.json`, which fails
+   on any comment that is not a machine-read directive and is not already in
+   the baseline. The baseline only shrinks: delete a comment, then regenerate
+   it with `go run ./cmd/nocomments -baseline .nocomments-baseline.json -write-baseline`.
 4. **Update the reference docs** if you added or clarified a field.
 5. **Open a PR** referencing the issue. By submitting, you agree your
    contribution is licensed under Apache-2.0 (see `LICENSE`).
