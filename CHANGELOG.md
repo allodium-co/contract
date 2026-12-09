@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.10.0](https://github.com/allodium-co/contract/compare/v0.9.0...v0.10.0) (2026-12-09)
+
+
+### ⚠ BREAKING CHANGES
+
+* **agentpb:** a peer that sends agent frames without the "json" content-subtype can no longer talk to a process importing agentpb. MinSupportedAgentVersion rises to 0.2.0, the first dataplane release whose agent sends "json"; 0.1.0 agents can no longer connect.
+
+### Features
+
+* **agentpb:** stop registering the JSON codec under gRPC's "proto" name ([94fc067](https://github.com/allodium-co/contract/commit/94fc067c3452fc4b3fdf3cea5f10bf3d436d7166))
+
+
+### Bug Fixes
+
+* **agentpbtest:** record a stream's end before waking frame waiters ([25a7b97](https://github.com/allodium-co/contract/commit/25a7b973450ff7520f66bee0f7d25e5ea8a9fa35))
+
 ## [0.9.0](https://github.com/allodium-co/contract/compare/v0.8.0...v0.9.0) (2026-12-09)
 
 
