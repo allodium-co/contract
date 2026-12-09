@@ -105,7 +105,7 @@ when the test ends.
 - **CI enforces backward compatibility** via the golden round-trip test
   ([`agentwire/golden_test.go`](./agentwire/golden_test.go)), wired as
   `.github/workflows/contract-compat.yml`. It fails the build on any breaking
-  wire change. Full policy: [`docs/version-compatibility.md`](./docs/version-compatibility.md).
+  wire change. Full policy: [`docs/version-compatibility.md`](./docs/version-compatibility.md). What each message and field means, and the ack and idempotency rules: [`docs/wire-messages.md`](./docs/wire-messages.md).
 
 ## Consuming this module
 
