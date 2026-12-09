@@ -10,9 +10,6 @@ import (
 	"github.com/allodium-co/contract/clusterspec"
 )
 
-// clusterSpecV5 and clusterStatusV5 are the desired and observed state as
-// schema 5 (contract v0.6.0) declared them, the last generation without
-// service accounts. Their element types have not changed since.
 type clusterSpecV5 struct {
 	Warehouses    []clusterspec.WarehouseSpec    `json:"warehouses,omitempty"`
 	SparkClusters []clusterspec.SparkClusterSpec `json:"sparkClusters,omitempty"`
@@ -43,9 +40,6 @@ func decodeGolden(t *testing.T, name string, v any) {
 	}
 }
 
-// An older agent reads desired state with service accounts as if they were
-// not there, and keeps everything else. It runs no gateway that accepts
-// machine credentials, so ignoring them accepts nothing.
 func TestOlderAgentIgnoresServiceAccounts(t *testing.T) {
 	var withAccounts, without messageV5
 	decodeGolden(t, "agentmessage_desired_schema6.json", &withAccounts)
@@ -55,8 +49,6 @@ func TestOlderAgentIgnoresServiceAccounts(t *testing.T) {
 	}
 }
 
-// An older control plane reads observed state with the gateway's keys and
-// last-use data as if they were not there, and keeps everything else.
 func TestOlderControlPlaneIgnoresGatewayKeysAndLastUse(t *testing.T) {
 	var withKeys, without messageV5
 	decodeGolden(t, "agentmessage_observed_schema6.json", &withKeys)
@@ -66,8 +58,6 @@ func TestOlderControlPlaneIgnoresGatewayKeysAndLastUse(t *testing.T) {
 	}
 }
 
-// An older control plane sends no service accounts, which a new agent reads
-// as none: its gateway accepts no machine credentials.
 func TestDesiredFromOlderControlPlaneHasNoServiceAccounts(t *testing.T) {
 	var msg agentpb.AgentMessage
 	decodeGolden(t, "agentmessage_desired_schema3.json", &msg)
@@ -76,8 +66,6 @@ func TestDesiredFromOlderControlPlaneHasNoServiceAccounts(t *testing.T) {
 	}
 }
 
-// An older agent reports no gateway keys, which tells a new control plane
-// that the workspace cannot serve service accounts yet.
 func TestObservedFromOlderAgentHasNoGatewayKeys(t *testing.T) {
 	var msg agentpb.AgentMessage
 	decodeGolden(t, "agentmessage_observed_schema3.json", &msg)
@@ -89,8 +77,6 @@ func TestObservedFromOlderAgentHasNoGatewayKeys(t *testing.T) {
 	}
 }
 
-// The schema 6 goldens decode into exactly what the frames carry: no field
-// is lost between the wire and the Go types.
 func TestServiceAccountGoldensDecode(t *testing.T) {
 	var desired, observed agentpb.AgentMessage
 	decodeGolden(t, "agentmessage_desired_schema6.json", &desired)

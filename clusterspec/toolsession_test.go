@@ -146,8 +146,6 @@ func TestToolSessionIdleTimeout(t *testing.T) {
 	}
 }
 
-// A control plane that predates the idle timeout sends no field, and the
-// session must still stop after the default.
 func TestToolSessionWithoutIdleTimeoutStopsAfterDefault(t *testing.T) {
 	raw := `{"id":"k5cq3ucoi4mxvwcbbq7rsgfz3e","ownerSub":"sub","tool":"marimo","size":"small","desiredPhase":"running"}`
 	var s clusterspec.ToolSessionSpec
@@ -159,8 +157,6 @@ func TestToolSessionWithoutIdleTimeoutStopsAfterDefault(t *testing.T) {
 	}
 }
 
-// Empty values stay off the wire, so a frame without them looks as it did
-// before the fields existed.
 func TestToolSessionIdleFieldsOmittedWhenEmpty(t *testing.T) {
 	cases := map[string]any{
 		"spec":   validToolSession(),

@@ -1,0 +1,21 @@
+name: Lint
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  nocomments:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: No Go comments but directives
+        run: go run github.com/allodium-co/crap/cmd/nocomments@cd54d2150817fd4e00296876f77d2ab03cda7db2

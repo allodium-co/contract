@@ -85,8 +85,6 @@ func TestJWKSValidateRejects(t *testing.T) {
 	}
 }
 
-// A private key sent by mistake must not survive decoding, so it never
-// reaches the control plane's storage or Keycloak.
 func TestJWKDropsPrivateKey(t *testing.T) {
 	raw := `{"keys":[{"kty":"EC","crv":"P-256","x":"ftnkUgCMgDpCbhLtwTQm06XYAvghqW20Biy3y97E2bA","y":"zRlfgap1bmSGzt41mKIDMxzkVDDAF-abGCFVXZaZljU","kid":"gw","d":"c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0MTI"}]}`
 	var s clusterspec.JWKS

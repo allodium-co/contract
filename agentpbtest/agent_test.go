@@ -20,10 +20,6 @@ import (
 	"github.com/allodium-co/contract/agentpbtest"
 )
 
-// scriptedServer is a minimal control plane built on the plain agentpb
-// server stub, so the FakeAgent tests do not depend on FakeControlPlane. It
-// hands each stream to the test and ends the RPC with whatever the test
-// sends on result.
 type scriptedServer struct {
 	streams chan agentpb.AgentService_StreamCommandsServer
 	result  chan error
@@ -39,8 +35,6 @@ func (s *scriptedServer) StreamCommands(stream agentpb.AgentService_StreamComman
 	}
 }
 
-// startScriptedServer serves on an in-memory listener, which also covers
-// dialing through WithDialOptions.
 func startScriptedServer(t *testing.T) (*scriptedServer, agentpbtest.AgentOption) {
 	t.Helper()
 	lis := bufconn.Listen(1 << 20)
@@ -129,8 +123,6 @@ func TestFakeAgentRecordsDesiredState(t *testing.T) {
 	}
 }
 
-// A control plane rejects an agent by ending its stream; the fake must
-// surface that status rather than leave the test waiting.
 func TestFakeAgentSeesRejection(t *testing.T) {
 	ctx := testCtx(t)
 	ss, dial := startScriptedServer(t)
@@ -196,7 +188,6 @@ func TestFakeAgentConcurrentSendsAndHalfClose(t *testing.T) {
 		t.Errorf("server received %d frames, want %d", n, senders*each)
 	}
 
-	// Half-closed, the agent still receives.
 	if err := stream.Send(agentpbtest.DesiredFrame()); err != nil {
 		t.Fatal(err)
 	}

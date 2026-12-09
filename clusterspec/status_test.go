@@ -7,8 +7,6 @@ import (
 	"github.com/allodium-co/contract/clusterspec"
 )
 
-// TestPhaseRoundTripJSON verifies that the four typed constants serialise to
-// the expected lowercase strings and deserialise back to the same typed value.
 func TestPhaseRoundTripJSON(t *testing.T) {
 	cases := []struct {
 		phase clusterspec.Phase
@@ -38,7 +36,6 @@ func TestPhaseRoundTripJSON(t *testing.T) {
 	}
 }
 
-// TestPhaseValid verifies Valid() accepts the four known values and rejects anything else.
 func TestPhaseValid(t *testing.T) {
 	valid := []clusterspec.Phase{
 		clusterspec.PhaseRunning,
@@ -60,8 +57,6 @@ func TestPhaseValid(t *testing.T) {
 	}
 }
 
-// TestParsePhase verifies ParsePhase normalises capitalised / aliased inputs and
-// maps unknown values to PhaseStopped.
 func TestParsePhase(t *testing.T) {
 	cases := []struct {
 		in   string
@@ -72,14 +67,14 @@ func TestParsePhase(t *testing.T) {
 		{"RUNNING", clusterspec.PhaseRunning},
 		{"starting", clusterspec.PhaseStarting},
 		{"Starting", clusterspec.PhaseStarting},
-		{"pending", clusterspec.PhaseStarting}, // k8s alias
-		{"Pending", clusterspec.PhaseStarting}, // k8s alias capitalised
+		{"pending", clusterspec.PhaseStarting},
+		{"Pending", clusterspec.PhaseStarting},
 		{"error", clusterspec.PhaseError},
 		{"Error", clusterspec.PhaseError},
 		{"stopped", clusterspec.PhaseStopped},
 		{"Stopped", clusterspec.PhaseStopped},
-		{"", clusterspec.PhaseStopped},      // empty → stopped
-		{"weird", clusterspec.PhaseStopped}, // unknown → stopped
+		{"", clusterspec.PhaseStopped},
+		{"weird", clusterspec.PhaseStopped},
 	}
 	for _, tc := range cases {
 		if got := clusterspec.ParsePhase(tc.in); got != tc.want {
@@ -88,8 +83,6 @@ func TestParsePhase(t *testing.T) {
 	}
 }
 
-// TestWarehouseStatusPhaseFieldJSON verifies that WarehouseStatus and
-// SparkClusterStatus serialise/deserialise Phase as the typed enum.
 func TestWarehouseStatusPhaseFieldJSON(t *testing.T) {
 	ws := clusterspec.WarehouseStatus{ID: "wh-1", Phase: clusterspec.PhaseRunning, Message: "ok"}
 	b, err := json.Marshal(ws)
