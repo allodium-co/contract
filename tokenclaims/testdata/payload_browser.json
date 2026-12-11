@@ -1,0 +1,28 @@
+{
+  "iss": "https://auth.dp.example.com",
+  "sub": "user-01J9Z4K8M2N5P7Q9R1S3T5V7W9",
+  "aud": "dataplane-ws-0123456789",
+  "exp": 1800000300,
+  "nbf": 1800000000,
+  "iat": 1800000000,
+  "jti": "tok-01J9Z4K8M2N5P7Q9R1S3T5V7W9",
+  "typ": "DPoP",
+  "azp": "dataplane-ws-0123456789",
+  "cnf": {
+    "jkt": "0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I"
+  },
+  "preferred_username": "alice@example.com",
+  "groups": [
+    "analysts",
+    "data-engineers"
+  ],
+  "allodium_roles": [
+    "workspace:admin",
+    "workspace:viewer",
+    "compute:manager",
+    "compute:monitor",
+    "compute:user",
+    "spark:user",
+    "catalog:admin"
+  ]
+}

@@ -21,9 +21,11 @@ controlplane ─X→ dataplane (wire only, no code dependency)
 |------|-----------|
 | [`agentpb/`](./agentpb) | The stream's message types (`AgentMessage`, `ClusterStatus`, `UsageReport`, `UsageAck`), their allowed values (`values.go`) and the JSON codec. Hand-written — the wire is JSON, not compiled protobuf. |
 | [`clusterspec/`](./clusterspec) | Desired-state (`ClusterSpec`) and observed-status (`ClusterStatus`) schema — the single source of truth that replaced the old CRD mirrors. Also the service-account secret format and hash both planes share. |
+| [`tokenclaims/`](./tokenclaims) | Data-plane token claims (`Payload`, claim name constants, `typ` values), workspace audience format (`Audience`, `ValidAudience`, `ParseAudience`), data-plane `Role` enum (`ParseRole`), and golden payload tests. |
 | [`agentpbtest/`](./agentpbtest) | Test fakes of both ends of the stream, `FakeControlPlane` and `FakeAgent`, plus builders for a valid frame of each payload variant. For the planes' tests only. |
 | [`agentwire/`](./agentwire) | Version-skew policy in code: `MinSupportedAgentVersion`, semver classification, and the **golden round-trip test** that fails CI on any breaking wire change. |
 | [`docs/wire-messages.md`](./docs/wire-messages.md) | What every message and field on the stream means, kept in step with the Go types by a test. |
+| [`docs/token-claims.md`](./docs/token-claims.md) | What every claim, audience and role in `tokenclaims` means, kept in step with the Go types by a test. |
 
 ## Wire format
 

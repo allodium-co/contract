@@ -1,0 +1,19 @@
+{
+  "iss": "https://auth.dp.example.com",
+  "sub": "svc-01J9Z4K8M2N5P7Q9R1S3T5V7W9",
+  "aud": "dataplane-ws-0123456789",
+  "exp": 1800000900,
+  "iat": 1800000000,
+  "jti": "tok-01J9Z4K8M2N5P7Q9R1S3T5V7WA",
+  "typ": "Bearer",
+  "azp": "svc-dbt-prod",
+  "preferred_username": "service-account-svc-dbt-prod",
+  "groups": [
+    "analysts"
+  ],
+  "allodium_roles": [
+    "compute:user",
+    "workspace:viewer"
+  ],
+  "allodium_machine": true
+}
