@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.11.0](https://github.com/allodium-co/contract/compare/v0.10.0...v0.11.0) (2026-12-11)
+
+
+### Features
+
+* **clusterspec:** add coordinator and worker vcpu fields to WarehouseSpec ([28f95a9](https://github.com/allodium-co/contract/commit/28f95a9b2e2d725f66517194ab3a7d2f78b74a7f))
+* **clusterspec:** add coordinator and worker vcpu fields to WarehouseSpec (ALL-782) ([dd817ab](https://github.com/allodium-co/contract/commit/dd817ab815d308d3d75d4f593fe47006a136d29c))
+* **tokenclaims:** add data-plane token claims, audience format and role enum (ALL-772) ([2e05086](https://github.com/allodium-co/contract/commit/2e05086decc6216eb45e5580b160436e7376c3f4))
+* **tokenclaims:** add data-plane token claims, audience format and role enum (ALL-772) ([77a1f66](https://github.com/allodium-co/contract/commit/77a1f667dd8854e305ec6cc965bdf4d5ab652cae))
+
 ## [0.10.0](https://github.com/allodium-co/contract/compare/v0.9.0...v0.10.0) (2026-12-09)
 
 
