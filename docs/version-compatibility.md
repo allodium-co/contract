@@ -135,6 +135,7 @@ bring-your-own agent can tell which generation it targets.
 | 4 | v0.5.0 | Unattributed pod count on usage reports |
 | 5 | v0.6.0 | Usage ack |
 | 6 | v0.7.0 | Service accounts in desired state; the gateway's public keys and service-account last use in observed state |
+| 7 | v0.11.0 | Coordinator and worker vCPU fields on warehouses |
 
 ### Service accounts across versions (schema 6)
 

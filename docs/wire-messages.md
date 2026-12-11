@@ -121,7 +121,7 @@ One metered resource for a component, on a reserved-capacity model.
 |---|---|---|
 | `resource_type` | `CPU`, `MEMORY`, `GPU` | An open set, so a new resource needs no wire change. `GPU` is reserved: no agent sends it yet |
 | `sku` | | The GPU model; empty for CPU and memory |
-| `quantity` | | The per-replica Kubernetes resource *request* |
+| `quantity` | | Per-replica capacity of the primary workload container: CPU limit in vCPUs (falling back to request when no limit is set), or memory request in GiB |
 | `unit` | `vcpu`, `gib`, `gpu` | `vcpu` for CPU, `gib` for memory, `gpu` for GPU |
 | `replica_count` | | Pods observed Running and Ready: never the desired or declared count, nor KEDA min or max |
 
@@ -158,12 +158,14 @@ the concrete numbers below before it sends them.
 | `name` | | Required. The name users gave the warehouse |
 | `profile` | | The size the user picked, or `custom`. A label only: the agent does not read it |
 | `heap_size_gb` | | The coordinator's JVM heap in GiB. Required, at least 1 |
+| `vcpus` | | The coordinator's vCPUs. Optional, non-negative; 0 means a legacy spec whose CPU limit the agent derives from `heap_size_gb` |
 | `max_query_memory_per_node` | | Trino's `query.max-memory-per-node` on every node: a Trino data size, a number with an optional fraction and one of the units B, kB, MB, GB, TB or PB, such as 768MB. Empty means 768MB |
 | `max_total_memory_per_node` | | A Trino data size, as above. The agent does not read it |
 | `heap_headroom` | | Trino's `memory.heap-headroom-per-node` on every node, a Trino data size. Empty means 512MB |
 | `worker_mode` | `none`, `static`, `keda` | `none`, or empty, runs the coordinator alone, which also runs the queries. `static` adds a worker Deployment of `worker_max_replicas` pods (1 when that is 0). `keda` adds workers that KEDA scales from `worker_min_replicas` to `worker_max_replicas` (3 when that is 0) on active queries. Any other value is refused |
 | `worker_profile` | | The size the user picked for the workers. A label only: the agent does not read it |
 | `worker_heap_size_gb` | | Each worker's JVM heap in GiB. At least 1 when `worker_mode` is `static` or `keda` |
+| `worker_vcpus` | | Each worker's vCPUs. Optional, non-negative; 0 means a legacy spec whose CPU limit the agent derives from `worker_heap_size_gb` |
 | `worker_min_replicas` | | The fewest workers under `keda`. Not negative, and not above `worker_max_replicas` when that is set |
 | `worker_max_replicas` | | The worker count under `static`, the most workers under `keda`. Not negative |
 | `idle_timeout_mins` | | The idle timeout the user set, in minutes. Not negative. Neither plane acts on it |
