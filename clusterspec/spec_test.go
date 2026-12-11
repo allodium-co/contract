@@ -51,6 +51,78 @@ func TestWarehouseSpecValidateSizes(t *testing.T) {
 	}
 }
 
+func TestWarehouseSpecValidateVCPUs(t *testing.T) {
+	cases := []struct {
+		name    string
+		mutate  func(*clusterspec.WarehouseSpec)
+		wantErr string
+	}{
+		{
+			name:   "legacy zero vcpus accepted",
+			mutate: func(w *clusterspec.WarehouseSpec) { w.VCPUs = 0; w.WorkerVCPUs = 0 },
+		},
+		{
+			name:   "positive coordinator vcpus accepted",
+			mutate: func(w *clusterspec.WarehouseSpec) { w.VCPUs = 4 },
+		},
+		{
+			name: "workers with zero worker_vcpus accepted for legacy specs",
+			mutate: func(w *clusterspec.WarehouseSpec) {
+				w.WorkerMode = clusterspec.WorkerModeStatic
+				w.WorkerHeapSizeGb = 2
+				w.WorkerVCPUs = 0
+			},
+		},
+		{
+			name: "workers with positive worker_vcpus accepted",
+			mutate: func(w *clusterspec.WarehouseSpec) {
+				w.WorkerMode = clusterspec.WorkerModeKEDA
+				w.WorkerHeapSizeGb = 4
+				w.VCPUs = 2
+				w.WorkerVCPUs = 4
+			},
+		},
+		{
+			name:    "negative vcpus rejected",
+			mutate:  func(w *clusterspec.WarehouseSpec) { w.VCPUs = -1 },
+			wantErr: "vcpus",
+		},
+		{
+			name:    "negative worker_vcpus rejected without workers",
+			mutate:  func(w *clusterspec.WarehouseSpec) { w.WorkerVCPUs = -1 },
+			wantErr: "worker_vcpus",
+		},
+		{
+			name: "negative worker_vcpus rejected with workers",
+			mutate: func(w *clusterspec.WarehouseSpec) {
+				w.WorkerMode = clusterspec.WorkerModeStatic
+				w.WorkerHeapSizeGb = 2
+				w.WorkerVCPUs = -2
+			},
+			wantErr: "worker_vcpus",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			w := validWarehouse()
+			tc.mutate(&w)
+			err := w.Validate()
+			if tc.wantErr == "" {
+				if err != nil {
+					t.Fatalf("Validate() = %v, want nil", err)
+				}
+				return
+			}
+			if err == nil {
+				t.Fatalf("Validate() = nil, want error mentioning %q", tc.wantErr)
+			}
+			if !strings.Contains(err.Error(), tc.wantErr) {
+				t.Errorf("Validate() error = %q, want it to mention %q", err, tc.wantErr)
+			}
+		})
+	}
+}
+
 func TestSparkClusterSpecValidateExecutorMemory(t *testing.T) {
 	accepted := []string{
 		"", "512m", "1g", "2g", "4g", "8g", "16g", "32g",

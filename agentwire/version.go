@@ -1,6 +1,6 @@
 package agentwire
 
-const SchemaVersion = 6
+const SchemaVersion = 7
 
 const MinSupportedAgentVersion = "0.2.0"
 

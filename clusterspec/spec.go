@@ -39,12 +39,14 @@ type WarehouseSpec struct {
 	Name                  string `json:"name"`
 	Profile               string `json:"profile,omitempty"`
 	HeapSizeGb            int    `json:"heap_size_gb,omitempty"`
+	VCPUs                 int    `json:"vcpus,omitempty"`
 	MaxQueryMemoryPerNode string `json:"max_query_memory_per_node,omitempty"`
 	MaxTotalMemoryPerNode string `json:"max_total_memory_per_node,omitempty"`
 	HeapHeadroom          string `json:"heap_headroom,omitempty"`
 	WorkerMode            string `json:"worker_mode,omitempty"`
 	WorkerProfile         string `json:"worker_profile,omitempty"`
 	WorkerHeapSizeGb      int    `json:"worker_heap_size_gb,omitempty"`
+	WorkerVCPUs           int    `json:"worker_vcpus,omitempty"`
 	WorkerMinReplicas     int    `json:"worker_min_replicas,omitempty"`
 	WorkerMaxReplicas     int    `json:"worker_max_replicas,omitempty"`
 	IdleTimeoutMins       int    `json:"idle_timeout_mins,omitempty"`
@@ -63,9 +65,15 @@ func (w WarehouseSpec) Validate() error {
 	if w.HeapSizeGb < 1 {
 		return fmt.Errorf("heap_size_gb must be at least 1")
 	}
+	if w.VCPUs < 0 {
+		return fmt.Errorf("vcpus must be non-negative")
+	}
 	hasWorkers := w.WorkerMode == WorkerModeStatic || w.WorkerMode == WorkerModeKEDA
 	if hasWorkers && w.WorkerHeapSizeGb < 1 {
 		return fmt.Errorf("worker_heap_size_gb must be at least 1 when workers are enabled")
+	}
+	if w.WorkerVCPUs < 0 {
+		return fmt.Errorf("worker_vcpus must be non-negative")
 	}
 	if w.WorkerMinReplicas < 0 {
 		return fmt.Errorf("worker_min_replicas must be non-negative")
