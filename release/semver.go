@@ -11,7 +11,6 @@ import (
 var (
 	semverCorePattern = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
 	semverPreIdent    = regexp.MustCompile(`^(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)$`)
-	semverBuildIdent  = regexp.MustCompile(`^[0-9A-Za-z-]+$`)
 	kubeVerPattern    = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:\.(0|[1-9][0-9]*))?$`)
 )
 
@@ -20,27 +19,16 @@ type semVer struct {
 	Minor      int
 	Patch      int
 	Prerelease string
-	Build      string
 }
 
 func parseSemVer(s string) (semVer, error) {
 	if s == "" || strings.TrimSpace(s) != s {
 		return semVer{}, fmt.Errorf("invalid semantic version %q", s)
 	}
-	rest := s
-	var build string
-	if idx := strings.IndexByte(rest, '+'); idx >= 0 {
-		build = rest[idx+1:]
-		rest = rest[:idx]
-		if build == "" {
-			return semVer{}, fmt.Errorf("invalid semantic version %q: empty build metadata", s)
-		}
-		for _, part := range strings.Split(build, ".") {
-			if !semverBuildIdent.MatchString(part) {
-				return semVer{}, fmt.Errorf("invalid semantic version %q: invalid build identifier %q", s, part)
-			}
-		}
+	if strings.ContainsRune(s, '+') {
+		return semVer{}, fmt.Errorf("invalid semantic version %q: build metadata is not allowed", s)
 	}
+	rest := s
 	var pre string
 	if idx := strings.IndexByte(rest, '-'); idx >= 0 {
 		pre = rest[idx+1:]
@@ -75,7 +63,6 @@ func parseSemVer(s string) (semVer, error) {
 		Minor:      minor,
 		Patch:      patch,
 		Prerelease: pre,
-		Build:      build,
 	}, nil
 }
 

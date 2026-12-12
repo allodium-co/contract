@@ -20,7 +20,7 @@
     "crd_revision": 4,
     "config_schema": -1,
     "kubernetes": "1.30",
-    "upgrade_from_sequence": 36
+    "upgrade_from_sequence": 30
   },
   "components": [
     {

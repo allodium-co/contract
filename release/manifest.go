@@ -3,6 +3,7 @@ package release
 import (
 	"cmp"
 	"fmt"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -104,6 +105,19 @@ type Rollout struct {
 	RingDelayHours map[Ring]int `json:"ring_delay_hours,omitempty"`
 }
 
+type manifestPrelude struct {
+	Schema   int                 `json:"schema"`
+	Requires *manifestReqPrelude `json:"requires"`
+}
+
+type manifestReqPrelude struct {
+	Updater int `json:"updater"`
+}
+
+func allowPreludeUnknown(reflect.Type) bool {
+	return true
+}
+
 func ParseManifest(raw []byte) (Manifest, error) {
 	var m Manifest
 	if err := decodeStrict(raw, &m); err != nil {
@@ -116,6 +130,16 @@ func ParseManifest(raw []byte) (Manifest, error) {
 }
 
 func ParseManifestForUpdater(raw []byte, runningUpdater int) (Manifest, error) {
+	if runningUpdater < 1 {
+		return Manifest{}, fmt.Errorf("%w: running updater version %d must be at least 1", ErrUpdaterTooOld, runningUpdater)
+	}
+	var prelude manifestPrelude
+	if err := decodeChecked(raw, &prelude, allowPreludeUnknown); err != nil {
+		return Manifest{}, err
+	}
+	if prelude.Requires != nil && prelude.Requires.Updater > runningUpdater {
+		return Manifest{}, fmt.Errorf("%w: manifest requires updater %d, running %d", ErrUpdaterTooOld, prelude.Requires.Updater, runningUpdater)
+	}
 	m, err := ParseManifest(raw)
 	if err != nil {
 		return Manifest{}, err
@@ -159,14 +183,14 @@ func (m Manifest) ImagesByModule(module string) []Image {
 }
 
 func (m Manifest) ValidateForUpdater(runningUpdater int) error {
-	if err := m.Validate(); err != nil {
-		return err
-	}
 	if runningUpdater < 1 {
 		return fmt.Errorf("%w: running updater version %d must be at least 1", ErrUpdaterTooOld, runningUpdater)
 	}
 	if m.Requires.Updater > runningUpdater {
 		return fmt.Errorf("%w: manifest requires updater %d, running %d", ErrUpdaterTooOld, m.Requires.Updater, runningUpdater)
+	}
+	if err := m.Validate(); err != nil {
+		return err
 	}
 	return nil
 }
@@ -227,6 +251,11 @@ func (m Manifest) Validate() error {
 		if len(m.Migrations) > 0 {
 			return fmt.Errorf("%w: security release %q must not declare migrations", ErrInvalidSecurityRelease, m.Version)
 		}
+		for _, s := range m.Steps {
+			if s.Kind == StepJob {
+				return fmt.Errorf("%w: security release %q must not declare job step %q", ErrInvalidSecurityRelease, m.Version, s.Name)
+			}
+		}
 	}
 	return nil
 }
@@ -240,6 +269,12 @@ func (m Manifest) CheckSecurityAgainst(prev Manifest) error {
 	}
 	if m.Kind != KindSecurity {
 		return nil
+	}
+	if m.Channel != prev.Channel {
+		return fmt.Errorf("%w: security release channel %q differs from previous channel %q", ErrInvalidSecurityRelease, m.Channel, prev.Channel)
+	}
+	if m.Sequence <= prev.Sequence {
+		return fmt.Errorf("%w: security release sequence %d must be strictly greater than previous sequence %d", ErrInvalidSecurityRelease, m.Sequence, prev.Sequence)
 	}
 	nextVer, err := parseSemVer(m.Version)
 	if err != nil {
@@ -260,6 +295,9 @@ func (m Manifest) CheckSecurityAgainst(prev Manifest) error {
 	}
 	if m.Requires.ConfigSchema > prev.Requires.ConfigSchema {
 		return fmt.Errorf("%w: security release raises requires.config_schema from %d to %d", ErrInvalidSecurityRelease, prev.Requires.ConfigSchema, m.Requires.ConfigSchema)
+	}
+	if m.Requires.UpgradeFromSequence > prev.Requires.UpgradeFromSequence {
+		return fmt.Errorf("%w: security release raises requires.upgrade_from_sequence from %d to %d", ErrInvalidSecurityRelease, prev.Requires.UpgradeFromSequence, m.Requires.UpgradeFromSequence)
 	}
 	if m.Requires.Module != "" {
 		if prev.Requires.Module == "" {

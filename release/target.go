@@ -6,6 +6,7 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"fmt"
+	"reflect"
 	"strings"
 )
 
@@ -22,12 +23,19 @@ type Target struct {
 }
 
 type TargetCustom struct {
-	Schema      int     `json:"schema"`
-	Version     string  `json:"version"`
-	Sequence    int64   `json:"sequence"`
-	Channel     Channel `json:"channel"`
-	Kind        Kind    `json:"kind"`
-	SigsumProof string  `json:"sigsum_proof,omitempty"`
+	Schema          int     `json:"schema"`
+	Version         string  `json:"version"`
+	Sequence        int64   `json:"sequence"`
+	Channel         Channel `json:"channel"`
+	Kind            Kind    `json:"kind"`
+	RequiresUpdater int     `json:"requires_updater"`
+	SigsumProof     string  `json:"sigsum_proof,omitempty"`
+}
+
+var targetCustomType = reflect.TypeFor[TargetCustom]()
+
+func allowTargetCustomUnknown(typ reflect.Type) bool {
+	return typ == targetCustomType
 }
 
 func TargetPath(channel Channel, version string) (string, error) {
@@ -65,19 +73,37 @@ func WrapTarget(rawManifest []byte) (Target, error) {
 			HashSHA256: hex.EncodeToString(sum[:]),
 		},
 		Custom: TargetCustom{
-			Schema:   m.Schema,
-			Version:  m.Version,
-			Sequence: m.Sequence,
-			Channel:  m.Channel,
-			Kind:     m.Kind,
+			Schema:          m.Schema,
+			Version:         m.Version,
+			Sequence:        m.Sequence,
+			Channel:         m.Channel,
+			Kind:            m.Kind,
+			RequiresUpdater: m.Requires.Updater,
 		},
 	}, nil
 }
 
 func ParseTarget(raw []byte) (Target, error) {
 	var t Target
-	if err := decodeStrict(raw, &t); err != nil {
+	if err := decodeChecked(raw, &t, allowTargetCustomUnknown); err != nil {
 		return Target{}, err
+	}
+	if err := t.Validate(); err != nil {
+		return Target{}, err
+	}
+	return t, nil
+}
+
+func ParseTargetForUpdater(raw []byte, runningUpdater int) (Target, error) {
+	if runningUpdater < 1 {
+		return Target{}, fmt.Errorf("%w: running updater version %d must be at least 1", ErrUpdaterTooOld, runningUpdater)
+	}
+	var t Target
+	if err := decodeChecked(raw, &t, allowTargetCustomUnknown); err != nil {
+		return Target{}, err
+	}
+	if t.Custom.RequiresUpdater > runningUpdater {
+		return Target{}, fmt.Errorf("%w: target requires updater %d, running %d", ErrUpdaterTooOld, t.Custom.RequiresUpdater, runningUpdater)
 	}
 	if err := t.Validate(); err != nil {
 		return Target{}, err
@@ -87,13 +113,40 @@ func ParseTarget(raw []byte) (Target, error) {
 
 func ParseTargetCustom(raw []byte) (TargetCustom, error) {
 	var c TargetCustom
-	if err := decodeStrict(raw, &c); err != nil {
+	if err := decodeChecked(raw, &c, allowTargetCustomUnknown); err != nil {
 		return TargetCustom{}, err
 	}
 	if err := c.Validate(); err != nil {
 		return TargetCustom{}, err
 	}
 	return c, nil
+}
+
+func ParseTargetCustomForUpdater(raw []byte, runningUpdater int) (TargetCustom, error) {
+	if runningUpdater < 1 {
+		return TargetCustom{}, fmt.Errorf("%w: running updater version %d must be at least 1", ErrUpdaterTooOld, runningUpdater)
+	}
+	var c TargetCustom
+	if err := decodeChecked(raw, &c, allowTargetCustomUnknown); err != nil {
+		return TargetCustom{}, err
+	}
+	if c.RequiresUpdater > runningUpdater {
+		return TargetCustom{}, fmt.Errorf("%w: target requires updater %d, running %d", ErrUpdaterTooOld, c.RequiresUpdater, runningUpdater)
+	}
+	if err := c.Validate(); err != nil {
+		return TargetCustom{}, err
+	}
+	return c, nil
+}
+
+func (c TargetCustom) ValidateForUpdater(runningUpdater int) error {
+	if runningUpdater < 1 {
+		return fmt.Errorf("%w: running updater version %d must be at least 1", ErrUpdaterTooOld, runningUpdater)
+	}
+	if c.RequiresUpdater > runningUpdater {
+		return fmt.Errorf("%w: target requires updater %d, running %d", ErrUpdaterTooOld, c.RequiresUpdater, runningUpdater)
+	}
+	return c.Validate()
 }
 
 func (c TargetCustom) Validate() error {
@@ -113,6 +166,9 @@ func (c TargetCustom) Validate() error {
 	if _, err := ParseKind(string(c.Kind)); err != nil {
 		return fmt.Errorf("%w: custom.kind: %w", ErrInvalidTarget, err)
 	}
+	if c.RequiresUpdater < 1 {
+		return fmt.Errorf("%w: custom.requires_updater must be at least 1, got %d", ErrInvalidTarget, c.RequiresUpdater)
+	}
 	if c.Kind == KindSecurity && (ver.Patch == 0 || ver.Prerelease != "") {
 		return fmt.Errorf("%w: security release %q must be a non-prerelease patch version", ErrInvalidSecurityRelease, c.Version)
 	}
@@ -120,6 +176,13 @@ func (c TargetCustom) Validate() error {
 		return fmt.Errorf("%w: custom.sigsum_proof %q must be a clean relative path", ErrInvalidTarget, c.SigsumProof)
 	}
 	return nil
+}
+
+func (t Target) ValidateForUpdater(runningUpdater int) error {
+	if err := t.Custom.ValidateForUpdater(runningUpdater); err != nil {
+		return err
+	}
+	return t.Validate()
 }
 
 func (t Target) Validate() error {
@@ -202,6 +265,9 @@ func (t Target) Unwrap(rawManifest []byte) (Manifest, error) {
 	}
 	if m.Kind != t.Custom.Kind {
 		return Manifest{}, fmt.Errorf("%w: manifest kind %q does not match target %q", ErrTargetMismatch, m.Kind, t.Custom.Kind)
+	}
+	if m.Requires.Updater != t.Custom.RequiresUpdater {
+		return Manifest{}, fmt.Errorf("%w: manifest requires.updater %d does not match target %d", ErrTargetMismatch, m.Requires.Updater, t.Custom.RequiresUpdater)
 	}
 	return m, nil
 }

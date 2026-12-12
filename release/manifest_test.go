@@ -53,6 +53,27 @@ func TestValidateForUpdater(t *testing.T) {
 	if err := m.ValidateForUpdater(0); !errors.Is(err, release.ErrUpdaterTooOld) {
 		t.Fatalf("ValidateForUpdater(0) = %v, want ErrUpdaterTooOld", err)
 	}
+
+	t.Run("old updater sees ErrUpdaterTooOld even on future schema with unknown fields", func(t *testing.T) {
+		raw := mustReadFile(t, "testdata/reject_updater_too_old_with_future_schema.json")
+		if _, err := release.ParseManifestForUpdater(raw, 1); !errors.Is(err, release.ErrUpdaterTooOld) {
+			t.Fatalf("ParseManifestForUpdater = %v, want ErrUpdaterTooOld", err)
+		}
+		if _, err := release.ParseManifestForUpdater(raw, 2); !errors.Is(err, release.ErrUnknownField) {
+			t.Fatalf("ParseManifestForUpdater(2) = %v, want ErrUnknownField", err)
+		}
+	})
+
+	t.Run("prelude still rejects duplicate keys and folded updater key", func(t *testing.T) {
+		dup := []byte(`{"schema":1,"requires":{"updater":1,"updater":2}}`)
+		if _, err := release.ParseManifestForUpdater(dup, 1); !errors.Is(err, release.ErrDuplicateKey) {
+			t.Fatalf("duplicate updater err = %v, want ErrDuplicateKey", err)
+		}
+		folded := []byte(`{"schema":1,"requires":{"UPDATER":2}}`)
+		if _, err := release.ParseManifestForUpdater(folded, 1); !errors.Is(err, release.ErrUnknownField) {
+			t.Fatalf("folded UPDATER err = %v, want ErrUnknownField", err)
+		}
+	})
 }
 
 func TestCheckSecurityAgainst(t *testing.T) {
@@ -60,7 +81,7 @@ func TestCheckSecurityAgainst(t *testing.T) {
 	prev := base
 	prev.Version = "1.4.1"
 	prev.Sequence = 36
-	prev.Requires.UpgradeFromSequence = 35
+	prev.Requires.UpgradeFromSequence = 30
 
 	if err := base.CheckSecurityAgainst(prev); err != nil {
 		t.Fatalf("valid security patch failed: %v", err)
@@ -70,6 +91,24 @@ func TestCheckSecurityAgainst(t *testing.T) {
 		name   string
 		mutate func(m *release.Manifest)
 	}{
+		{
+			name: "different channel",
+			mutate: func(m *release.Manifest) {
+				m.Channel = release.ChannelBeta
+			},
+		},
+		{
+			name: "equal sequence",
+			mutate: func(m *release.Manifest) {
+				m.Sequence = prev.Sequence
+			},
+		},
+		{
+			name: "lower sequence",
+			mutate: func(m *release.Manifest) {
+				m.Sequence = prev.Sequence - 1
+			},
+		},
 		{
 			name: "different minor",
 			mutate: func(m *release.Manifest) {
@@ -98,6 +137,12 @@ func TestCheckSecurityAgainst(t *testing.T) {
 			name: "raises config_schema",
 			mutate: func(m *release.Manifest) {
 				m.Requires.ConfigSchema = prev.Requires.ConfigSchema + 1
+			},
+		},
+		{
+			name: "raises upgrade_from_sequence",
+			mutate: func(m *release.Manifest) {
+				m.Requires.UpgradeFromSequence = prev.Requires.UpgradeFromSequence + 1
 			},
 		},
 		{
@@ -149,6 +194,48 @@ func TestCheckSecurityAgainst(t *testing.T) {
 	})
 }
 
+func TestBuildMetadataForbiddenEverywhere(t *testing.T) {
+	base := mustLoadManifest(t, "testdata/valid_feature.json")
+
+	t.Run("manifest version", func(t *testing.T) {
+		m := base
+		m.Version = "1.4.0+a"
+		if err := m.Validate(); !errors.Is(err, release.ErrInvalidManifest) {
+			t.Fatalf("err = %v, want ErrInvalidManifest", err)
+		}
+	})
+
+	t.Run("requires.module", func(t *testing.T) {
+		m := base
+		m.Requires.Module = "1.2.0+meta"
+		if err := m.Validate(); !errors.Is(err, release.ErrInvalidManifest) {
+			t.Fatalf("err = %v, want ErrInvalidManifest", err)
+		}
+	})
+
+	t.Run("chart.version", func(t *testing.T) {
+		m := base
+		ch := *m.Components[0].Chart
+		ch.Version = "1.4.0+meta"
+		comps := append([]release.Component{}, m.Components...)
+		comps[0].Chart = &ch
+		m.Components = comps
+		if err := m.Validate(); !errors.Is(err, release.ErrInvalidManifest) {
+			t.Fatalf("err = %v, want ErrInvalidManifest", err)
+		}
+	})
+
+	t.Run("migration.requires_from_version", func(t *testing.T) {
+		m := base
+		migs := append([]release.Migration{}, m.Migrations...)
+		migs[1].RequiresFromVersion = "1.3.0+meta"
+		m.Migrations = migs
+		if err := m.Validate(); !errors.Is(err, release.ErrInvalidManifest) {
+			t.Fatalf("err = %v, want ErrInvalidManifest", err)
+		}
+	})
+}
+
 func TestComponentsAndImagesByModule(t *testing.T) {
 	m := mustLoadManifest(t, "testdata/valid_feature.json")
 
@@ -194,6 +281,13 @@ func TestStrictJSONEdgeCases(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("duplicate map key in rollout", func(t *testing.T) {
+		raw := []byte(`{"schema":1,"version":"1.4.0","sequence":1,"channel":"dev","kind":"feature","source":{"repo":"allodium-co/dataplane","tag":"v1.4.0","commit":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"requires":{"updater":1},"components":[{"name":"compute","module":"base","namespace":"compute","images":[{"name":"allodium-agent","digest":"sha256:abababababababababababababababababababababababababababababababab","origin":"first-party"}]}],"rollout":{"ring_delay_hours":{"early":0,"early":48}}}`)
+		if _, err := release.ParseManifest(raw); !errors.Is(err, release.ErrDuplicateKey) {
+			t.Fatalf("duplicate map key err = %v, want ErrDuplicateKey", err)
+		}
+	})
 }
 
 func TestDigestHelpers(t *testing.T) {

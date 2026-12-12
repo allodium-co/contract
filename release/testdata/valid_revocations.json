@@ -1,10 +1,13 @@
 {
   "schema": 1,
+  "version": 2,
+  "expires": "2027-01-12T00:00:00Z",
   "revoked": [
     {
       "digest": "sha256:9090909090909090909090909090909090909090909090909090909090909090",
       "version": "1.4.1",
       "sequence": 36,
+      "min_replacement_sequence": 37,
       "reason": "Broken issuer readiness check; superseded by 1.4.2",
       "revoked_at": "2026-12-12T18:00:00Z"
     }

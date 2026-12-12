@@ -50,9 +50,9 @@ func TestValidRevocationGoldensRoundTrip(t *testing.T) {
 
 func TestValidTargetGoldenRoundTripAndUnwrap(t *testing.T) {
 	rawTarget := mustReadFile(t, "testdata/valid_target.json")
-	target, err := release.ParseTarget(rawTarget)
+	target, err := release.ParseTargetForUpdater(rawTarget, 1)
 	if err != nil {
-		t.Fatalf("ParseTarget: %v", err)
+		t.Fatalf("ParseTargetForUpdater: %v", err)
 	}
 	assertJSONRoundTrip(t, "testdata/valid_target.json", rawTarget, target)
 
@@ -161,15 +161,23 @@ func TestRejectionGoldens(t *testing.T) {
 	cases := []rejectCase{
 		{"reject_unknown_field.json", "manifest", release.ErrUnknownField},
 		{"reject_nested_unknown_field.json", "manifest", release.ErrUnknownField},
+		{"reject_duplicate_key.json", "manifest", release.ErrDuplicateKey},
+		{"reject_nested_duplicate_key.json", "manifest", release.ErrDuplicateKey},
+		{"reject_case_folded_key.json", "manifest", release.ErrUnknownField},
+		{"reject_unicode_folded_key.json", "manifest", release.ErrUnknownField},
 		{"reject_schema_unsupported.json", "manifest", release.ErrUnsupportedSchema},
 		{"reject_schema_missing.json", "manifest", release.ErrUnsupportedSchema},
-		{"reject_updater_too_old.json", "manifest_updater1", release.ErrUpdaterTooOld},
+		{"reject_updater_too_old.json", "manifest_updater1_valid", release.ErrUpdaterTooOld},
+		{"reject_updater_too_old_with_unknown_field.json", "manifest_updater1", release.ErrUpdaterTooOld},
+		{"reject_updater_too_old_with_future_schema.json", "manifest_updater1", release.ErrUpdaterTooOld},
 		{"reject_security_minor.json", "manifest", release.ErrInvalidSecurityRelease},
 		{"reject_security_major.json", "manifest", release.ErrInvalidSecurityRelease},
 		{"reject_security_prerelease.json", "manifest", release.ErrInvalidSecurityRelease},
 		{"reject_security_with_migrations.json", "manifest", release.ErrInvalidSecurityRelease},
+		{"reject_security_with_job_step.json", "manifest", release.ErrInvalidSecurityRelease},
 		{"reject_invalid_sequence.json", "manifest", release.ErrInvalidManifest},
 		{"reject_invalid_version.json", "manifest", release.ErrInvalidManifest},
+		{"reject_version_build_metadata.json", "manifest", release.ErrInvalidManifest},
 		{"reject_invalid_channel.json", "manifest", release.ErrUnknownChannel},
 		{"reject_invalid_kind.json", "manifest", release.ErrUnknownKind},
 		{"reject_invalid_disruption.json", "manifest", release.ErrUnknownDisruption},
@@ -191,15 +199,25 @@ func TestRejectionGoldens(t *testing.T) {
 		{"reject_rollout_invalid_ring.json", "manifest", release.ErrUnknownRing},
 		{"reject_advisory_duplicate.json", "manifest", release.ErrInvalidManifest},
 
+		{"reject_revocation_missing_version.json", "revocation", release.ErrInvalidRevocation},
+		{"reject_revocation_missing_expires.json", "revocation", release.ErrInvalidRevocation},
+		{"reject_revocation_bad_expires.json", "revocation", release.ErrInvalidRevocation},
+		{"reject_revocation_missing_min_replacement_sequence.json", "revocation", release.ErrInvalidRevocation},
 		{"reject_revocation_bad_digest.json", "revocation", release.ErrInvalidRevocation},
 		{"reject_revocation_duplicate_digest.json", "revocation", release.ErrInvalidRevocation},
 		{"reject_revocation_missing_reason.json", "revocation", release.ErrInvalidRevocation},
 		{"reject_revocation_unknown_field.json", "revocation", release.ErrUnknownField},
+		{"reject_revocation_duplicate_key.json", "revocation", release.ErrDuplicateKey},
+		{"reject_revocation_case_folded_key.json", "revocation", release.ErrUnknownField},
 
 		{"reject_target_bad_path.json", "target", release.ErrInvalidTarget},
 		{"reject_target_missing_sha256.json", "target", release.ErrInvalidTarget},
+		{"reject_target_missing_requires_updater.json", "target", release.ErrInvalidTarget},
+		{"reject_target_updater_too_old_future_schema.json", "target_updater1", release.ErrUpdaterTooOld},
 		{"reject_target_security_minor.json", "target", release.ErrInvalidSecurityRelease},
 		{"reject_target_unknown_field.json", "target", release.ErrUnknownField},
+		{"reject_target_custom_duplicate_key.json", "target", release.ErrDuplicateKey},
+		{"reject_target_custom_unicode_folded_key.json", "target", release.ErrUnknownField},
 	}
 
 	listed := make(map[string]bool, len(cases))
@@ -211,15 +229,19 @@ func TestRejectionGoldens(t *testing.T) {
 			switch tc.parseKind {
 			case "manifest":
 				_, err = release.ParseManifest(raw)
-			case "manifest_updater1":
+			case "manifest_updater1_valid":
 				if _, okErr := release.ParseManifest(raw); okErr != nil {
 					t.Fatalf("fixture %s must be schema-valid before updater version check, got: %v", tc.file, okErr)
 				}
+				_, err = release.ParseManifestForUpdater(raw, 1)
+			case "manifest_updater1":
 				_, err = release.ParseManifestForUpdater(raw, 1)
 			case "revocation":
 				_, err = release.ParseRevocationList(raw)
 			case "target":
 				_, err = release.ParseTarget(raw)
+			case "target_updater1":
+				_, err = release.ParseTargetForUpdater(raw, 1)
 			default:
 				t.Fatalf("unknown parseKind %q", tc.parseKind)
 			}
