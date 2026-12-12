@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "revoked": [
+    {
+      "digest": "md5:1234",
+      "version": "1.4.1",
+      "sequence": 36,
+      "reason": "Broken issuer readiness check; superseded by 1.4.2",
+      "revoked_at": "2026-12-12T18:00:00Z"
+    }
+  ]
+}

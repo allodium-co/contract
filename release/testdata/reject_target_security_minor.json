@@ -1,0 +1,15 @@
+{
+  "path": "releases/stable/1.4.0.json",
+  "length": 1497,
+  "hashes": {
+    "sha256": "deaea380a03229a637e2a8e07c5239d76ea3b168d2955426d5c618603449c231"
+  },
+  "custom": {
+    "schema": 1,
+    "version": "1.4.0",
+    "sequence": 37,
+    "channel": "stable",
+    "kind": "security",
+    "sigsum_proof": "releases/stable/1.4.2.json.proof"
+  }
+}

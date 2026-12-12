@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "version": "1.4.2",
+  "sequence": 37,
+  "channel": "stable",
+  "kind": "critical",
+  "disruption": "sign-in",
+  "advisories": [
+    "ALLODIUM-2027-003"
+  ],
+  "summary": "Issuer: reject malformed audience claims",
+  "source": {
+    "repo": "allodium-co/dataplane",
+    "tag": "v1.4.2",
+    "commit": "fedcba9876543210fedcba9876543210fedcba98"
+  },
+  "requires": {
+    "updater": 1,
+    "module": "1.2.0",
+    "crd_revision": 4,
+    "config_schema": 1,
+    "kubernetes": "1.30",
+    "upgrade_from_sequence": 36
+  },
+  "components": [
+    {
+      "name": "issuer",
+      "module": "base",
+      "namespace": "issuer",
+      "chart": {
+        "name": "allodium-dataplane-issuer",
+        "version": "1.4.2",
+        "digest": "sha256:1212121212121212121212121212121212121212121212121212121212121212"
+      },
+      "images": [
+        {
+          "name": "issuer",
+          "digest": "sha256:3434343434343434343434343434343434343434343434343434343434343434",
+          "origin": "first-party",
+          "sbom": "sha256:5656565656565656565656565656565656565656565656565656565656565656",
+          "provenance": "sha256:7878787878787878787878787878787878787878787878787878787878787878"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "name": "issuer-apply",
+      "kind": "apply",
+      "component": "issuer",
+      "timeout_seconds": 300
+    },
+    {
+      "name": "issuer-ready",
+      "kind": "wait",
+      "component": "issuer",
+      "timeout_seconds": 300
+    }
+  ]
+}

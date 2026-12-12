@@ -1,0 +1,169 @@
+{
+  "schema": 1,
+  "version": "1.4.0",
+  "sequence": 36,
+  "channel": "beta",
+  "kind": "feature",
+  "disruption": "queries",
+  "summary": "Add Polaris schema upgrade and Spark Connect update",
+  "source": {
+    "repo": "allodium-co/dataplane",
+    "tag": "v1.4.0",
+    "commit": "0123456789abcdef0123456789abcdef01234567"
+  },
+  "requires": {
+    "updater": 1,
+    "module": "1.2.0",
+    "crd_revision": 4,
+    "config_schema": 1,
+    "kubernetes": "1.30",
+    "upgrade_from_sequence": 30
+  },
+  "components": [
+    {
+      "name": "issuer",
+      "module": "base",
+      "namespace": "issuer",
+      "chart": {
+        "name": "allodium-dataplane-issuer",
+        "version": "1.4.0",
+        "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+      },
+      "images": [
+        {
+          "name": "issuer",
+          "digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+          "origin": "first-party",
+          "sbom": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+          "provenance": "sha256:4444444444444444444444444444444444444444444444444444444444444444"
+        }
+      ]
+    },
+    {
+      "name": "storage",
+      "module": "base",
+      "namespace": "storage",
+      "chart": {
+        "name": "allodium-dataplane-storage",
+        "version": "1.4.0",
+        "digest": "sha256:5555555555555555555555555555555555555555555555555555555555555555"
+      },
+      "images": [
+        {
+          "name": "postgres",
+          "digest": "sha256:6666666666666666666666666666666666666666666666666666666666666666",
+          "origin": "third-party",
+          "upstream": "postgres:16.4"
+        },
+        {
+          "name": "polaris",
+          "digest": "sha256:7777777777777777777777777777777777777777777777777777777777777777",
+          "origin": "third-party",
+          "upstream": "apache/polaris:1.0.0"
+        }
+      ]
+    },
+    {
+      "name": "compute",
+      "module": "base",
+      "namespace": "compute",
+      "chart": {
+        "name": "allodium-dataplane-compute",
+        "version": "1.4.0",
+        "digest": "sha256:8888888888888888888888888888888888888888888888888888888888888888"
+      },
+      "images": [
+        {
+          "name": "allodium-agent",
+          "digest": "sha256:9999999999999999999999999999999999999999999999999999999999999999",
+          "origin": "first-party",
+          "sbom": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "provenance": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "name": "trino",
+          "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "origin": "third-party",
+          "upstream": "trinodb/trino:484"
+        }
+      ]
+    },
+    {
+      "name": "spark",
+      "module": "spark",
+      "namespace": "compute",
+      "images": [
+        {
+          "name": "spark-connect",
+          "digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "origin": "first-party",
+          "sbom": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "provenance": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        }
+      ]
+    }
+  ],
+  "modules": {
+    "spark": {
+      "entitlement": "spark"
+    }
+  },
+  "steps": [
+    {
+      "name": "issuer-apply",
+      "kind": "apply",
+      "component": "issuer",
+      "timeout_seconds": 300
+    },
+    {
+      "name": "issuer-ready",
+      "kind": "wait",
+      "component": "issuer",
+      "timeout_seconds": 600
+    },
+    {
+      "name": "storage-migrate-expand",
+      "kind": "job",
+      "component": "storage",
+      "job": "querylog-expand",
+      "timeout_seconds": 600
+    },
+    {
+      "name": "compute-apply",
+      "kind": "apply",
+      "component": "compute",
+      "timeout_seconds": 600
+    }
+  ],
+  "migrations": [
+    {
+      "id": "querylog-0007",
+      "component": "storage",
+      "database": "querylog",
+      "job": "querylog-expand",
+      "class": "destructive"
+    },
+    {
+      "id": "querylog-0008",
+      "component": "storage",
+      "database": "querylog",
+      "job": "querylog-contract",
+      "class": "contract",
+      "requires_from_version": "1.3.0"
+    },
+    {
+      "id": "polaris-0002",
+      "component": "storage",
+      "database": "polaris",
+      "job": "polaris-bootstrap-schema",
+      "class": "irreversible"
+    }
+  ],
+  "rollout": {
+    "ring_delay_hours": {
+      "early": 0,
+      "standard": 48,
+      "late": 168
+    }
+  }
+}
