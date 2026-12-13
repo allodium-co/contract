@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.12.0](https://github.com/allodium-co/contract/compare/v0.11.0...v0.12.0) (2026-12-13)
+
+
+### Features
+
+* **release:** add signed release manifest types, validation and TUF target envelope (ALL-804) ([e7c3554](https://github.com/allodium-co/contract/commit/e7c3554c88ed45739a35b58b618b3875872b3af6))
+* **release:** add signed release manifest types, validation and TUF target envelope (ALL-804) ([efc1c06](https://github.com/allodium-co/contract/commit/efc1c062681e35f5d7b162021fb49f64c3e5f15d))
+
+
+### Bug Fixes
+
+* **release:** harden JSON decoding, revocations, security checks, target custom and semver (ALL-804) ([e0305ed](https://github.com/allodium-co/contract/commit/e0305ed2e492b30c303603c8cd425ab47f617979))
+
 ## [0.11.0](https://github.com/allodium-co/contract/compare/v0.10.0...v0.11.0) (2026-12-11)
 
 
