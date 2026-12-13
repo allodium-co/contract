@@ -1,0 +1,16 @@
+{
+  "path": "releases/stable/1.4.2.json",
+  "length": 1497,
+  "hashes": {
+    "sha512": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "custom": {
+    "schema": 1,
+    "version": "1.4.2",
+    "sequence": 37,
+    "channel": "stable",
+    "kind": "security",
+    "requires_updater": 1,
+    "sigsum_proof": "releases/stable/1.4.2.json.proof"
+  }
+}

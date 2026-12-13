@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "version": "0.0.0-dev.1797110400",
+  "sequence": 1,
+  "channel": "dev",
+  "kind": "feature",
+  "disruption": "none",
+  "source": {
+    "repo": "allodium-co/dataplane",
+    "tag": "v0.0.0-dev.1797110400",
+    "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "requires": {
+    "updater": 1
+  },
+  "components": [
+    {
+      "name": "compute",
+      "module": "base",
+      "namespace": "compute",
+      "images": [
+        {
+          "name": "allodium-agent",
+          "digest": "sha256:abababababababababababababababababababababababababababababababab",
+          "origin": "first-party"
+        }
+      ]
+    }
+  ]
+}
