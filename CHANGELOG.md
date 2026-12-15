@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.13.0](https://github.com/allodium-co/contract/compare/v0.12.0...v0.13.0) (2026-12-15)
+
+
+### ⚠ BREAKING CHANGES
+
+* **release:** release.Kind, its constants and parser, TargetCustom.Kind, Manifest.CheckSecurityAgainst, ErrInvalidSecurityRelease and ErrUnknownKind are removed, and Manifest.Kind is a plain string.
+
+### Features
+
+* **release:** drop the release kind and add PendingMigrations (ALL-857) ([0be429c](https://github.com/allodium-co/contract/commit/0be429cab80ecb9c108cf92122d28c75f18bdf93))
+
 ## [0.12.0](https://github.com/allodium-co/contract/compare/v0.11.0...v0.12.0) (2026-12-13)
 
 
