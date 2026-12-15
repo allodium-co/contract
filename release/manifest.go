@@ -29,7 +29,7 @@ type Manifest struct {
 	Version    string            `json:"version"`
 	Sequence   int64             `json:"sequence"`
 	Channel    Channel           `json:"channel"`
-	Kind       Kind              `json:"kind"`
+	Kind       string            `json:"kind,omitempty"`
 	Disruption Disruption        `json:"disruption,omitempty"`
 	Advisories []string          `json:"advisories,omitempty"`
 	Summary    string            `json:"summary,omitempty"`
@@ -199,8 +199,7 @@ func (m Manifest) Validate() error {
 	if m.Schema != CurrentSchemaVersion {
 		return fmt.Errorf("%w: got %d, supported %d", ErrUnsupportedSchema, m.Schema, CurrentSchemaVersion)
 	}
-	ver, err := parseSemVer(m.Version)
-	if err != nil {
+	if err := validateSemVer(m.Version); err != nil {
 		return fmt.Errorf("%w: version: %w", ErrInvalidManifest, err)
 	}
 	if m.Sequence < 1 {
@@ -208,9 +207,6 @@ func (m Manifest) Validate() error {
 	}
 	if _, err := ParseChannel(string(m.Channel)); err != nil {
 		return fmt.Errorf("%w: channel: %w", ErrInvalidManifest, err)
-	}
-	if _, err := ParseKind(string(m.Kind)); err != nil {
-		return fmt.Errorf("%w: kind: %w", ErrInvalidManifest, err)
 	}
 	if m.Disruption != "" {
 		if _, err := ParseDisruption(string(m.Disruption)); err != nil {
@@ -242,93 +238,6 @@ func (m Manifest) Validate() error {
 	if m.Rollout != nil {
 		if err := validateRollout(*m.Rollout); err != nil {
 			return err
-		}
-	}
-	if m.Kind == KindSecurity {
-		if ver.Patch == 0 || ver.Prerelease != "" {
-			return fmt.Errorf("%w: security release %q must be a non-prerelease patch version", ErrInvalidSecurityRelease, m.Version)
-		}
-		if len(m.Migrations) > 0 {
-			return fmt.Errorf("%w: security release %q must not declare migrations", ErrInvalidSecurityRelease, m.Version)
-		}
-		for _, s := range m.Steps {
-			if s.Kind == StepJob {
-				return fmt.Errorf("%w: security release %q must not declare job step %q", ErrInvalidSecurityRelease, m.Version, s.Name)
-			}
-		}
-	}
-	return nil
-}
-
-func (m Manifest) CheckSecurityAgainst(prev Manifest) error {
-	if err := m.Validate(); err != nil {
-		return err
-	}
-	if err := prev.Validate(); err != nil {
-		return err
-	}
-	if m.Kind != KindSecurity {
-		return nil
-	}
-	if m.Channel != prev.Channel {
-		return fmt.Errorf("%w: security release channel %q differs from previous channel %q", ErrInvalidSecurityRelease, m.Channel, prev.Channel)
-	}
-	if m.Sequence <= prev.Sequence {
-		return fmt.Errorf("%w: security release sequence %d must be strictly greater than previous sequence %d", ErrInvalidSecurityRelease, m.Sequence, prev.Sequence)
-	}
-	nextVer, err := parseSemVer(m.Version)
-	if err != nil {
-		return fmt.Errorf("%w: %w", ErrInvalidSecurityRelease, err)
-	}
-	prevVer, err := parseSemVer(prev.Version)
-	if err != nil {
-		return fmt.Errorf("%w: %w", ErrInvalidSecurityRelease, err)
-	}
-	if nextVer.Major != prevVer.Major || nextVer.Minor != prevVer.Minor || nextVer.Patch <= prevVer.Patch {
-		return fmt.Errorf("%w: security release %q is not a newer patch of %q", ErrInvalidSecurityRelease, m.Version, prev.Version)
-	}
-	if m.Requires.Updater > prev.Requires.Updater {
-		return fmt.Errorf("%w: security release raises requires.updater from %d to %d", ErrInvalidSecurityRelease, prev.Requires.Updater, m.Requires.Updater)
-	}
-	if m.Requires.CRDRevision > prev.Requires.CRDRevision {
-		return fmt.Errorf("%w: security release raises requires.crd_revision from %d to %d", ErrInvalidSecurityRelease, prev.Requires.CRDRevision, m.Requires.CRDRevision)
-	}
-	if m.Requires.ConfigSchema > prev.Requires.ConfigSchema {
-		return fmt.Errorf("%w: security release raises requires.config_schema from %d to %d", ErrInvalidSecurityRelease, prev.Requires.ConfigSchema, m.Requires.ConfigSchema)
-	}
-	if m.Requires.UpgradeFromSequence > prev.Requires.UpgradeFromSequence {
-		return fmt.Errorf("%w: security release raises requires.upgrade_from_sequence from %d to %d", ErrInvalidSecurityRelease, prev.Requires.UpgradeFromSequence, m.Requires.UpgradeFromSequence)
-	}
-	if m.Requires.Module != "" {
-		if prev.Requires.Module == "" {
-			return fmt.Errorf("%w: security release adds requires.module %q", ErrInvalidSecurityRelease, m.Requires.Module)
-		}
-		nextMod, err := parseSemVer(m.Requires.Module)
-		if err != nil {
-			return fmt.Errorf("%w: %w", ErrInvalidSecurityRelease, err)
-		}
-		prevMod, err := parseSemVer(prev.Requires.Module)
-		if err != nil {
-			return fmt.Errorf("%w: %w", ErrInvalidSecurityRelease, err)
-		}
-		if compareSemVer(nextMod, prevMod) > 0 {
-			return fmt.Errorf("%w: security release raises requires.module from %q to %q", ErrInvalidSecurityRelease, prev.Requires.Module, m.Requires.Module)
-		}
-	}
-	if m.Requires.Kubernetes != "" {
-		if prev.Requires.Kubernetes == "" {
-			return fmt.Errorf("%w: security release adds requires.kubernetes %q", ErrInvalidSecurityRelease, m.Requires.Kubernetes)
-		}
-		nextKube, err := parseKubeVersion(m.Requires.Kubernetes)
-		if err != nil {
-			return fmt.Errorf("%w: %w", ErrInvalidSecurityRelease, err)
-		}
-		prevKube, err := parseKubeVersion(prev.Requires.Kubernetes)
-		if err != nil {
-			return fmt.Errorf("%w: %w", ErrInvalidSecurityRelease, err)
-		}
-		if compareKubeVersion(nextKube, prevKube) > 0 {
-			return fmt.Errorf("%w: security release raises requires.kubernetes from %q to %q", ErrInvalidSecurityRelease, prev.Requires.Kubernetes, m.Requires.Kubernetes)
 		}
 	}
 	return nil
@@ -366,7 +275,7 @@ func validateRequirements(r Requirements, seq int64) error {
 		return fmt.Errorf("%w: requires.updater must be at least 1, got %d", ErrInvalidManifest, r.Updater)
 	}
 	if r.Module != "" {
-		if _, err := parseSemVer(r.Module); err != nil {
+		if err := validateSemVer(r.Module); err != nil {
 			return fmt.Errorf("%w: requires.module: %w", ErrInvalidManifest, err)
 		}
 	}
@@ -377,7 +286,7 @@ func validateRequirements(r Requirements, seq int64) error {
 		return fmt.Errorf("%w: requires.config_schema must be non-negative, got %d", ErrInvalidManifest, r.ConfigSchema)
 	}
 	if r.Kubernetes != "" {
-		if _, err := parseKubeVersion(r.Kubernetes); err != nil {
+		if err := validateKubeVersion(r.Kubernetes); err != nil {
 			return fmt.Errorf("%w: requires.kubernetes: %w", ErrInvalidManifest, err)
 		}
 	}
@@ -452,7 +361,7 @@ func validateChart(component string, ch Chart) error {
 	if !isRelativeOCIName(ch.Name) {
 		return fmt.Errorf("%w: component %q chart.name %q must be a relative OCI name", ErrInvalidManifest, component, ch.Name)
 	}
-	if _, err := parseSemVer(ch.Version); err != nil {
+	if err := validateSemVer(ch.Version); err != nil {
 		return fmt.Errorf("%w: component %q chart.version: %w", ErrInvalidManifest, component, err)
 	}
 	if !ch.Digest.Valid() {
@@ -536,7 +445,7 @@ func validateMigrations(migrations []Migration, components map[string]struct{}) 
 			return fmt.Errorf("%w: migration %q class: %w", ErrInvalidManifest, mig.ID, err)
 		}
 		if mig.RequiresFromVersion != "" {
-			if _, err := parseSemVer(mig.RequiresFromVersion); err != nil {
+			if err := validateSemVer(mig.RequiresFromVersion); err != nil {
 				return fmt.Errorf("%w: migration %q requires_from_version: %w", ErrInvalidManifest, mig.ID, err)
 			}
 		}

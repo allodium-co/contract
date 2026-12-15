@@ -1,15 +1,14 @@
 {
   "path": "releases/stable/1.4.2.json",
-  "length": 1497,
+  "length": 1475,
   "hashes": {
-    "sha256": "6fc33107cf0ec6136e05e2d9c02f9b5183dfbca831a1b225d3d2ff108a6d385a"
+    "sha256": "d9ab46c9cbecc860bb352bd8d2d1fceddb36de83ac6792cb6d723e78d53a136e"
   },
   "custom": {
     "schema": 1,
     "version": "1.4.2",
     "sequence": 37,
     "channel": "stable",
-    "kind": "security",
     "requires_updater": 1,
     "sigsum_proof": "releases/stable/1.4.2.json.proof"
   }

@@ -76,126 +76,20 @@ func TestValidateForUpdater(t *testing.T) {
 	})
 }
 
-func TestCheckSecurityAgainst(t *testing.T) {
-	base := mustLoadManifest(t, "testdata/valid_security.json")
-	prev := base
-	prev.Version = "1.4.1"
-	prev.Sequence = 36
-	prev.Requires.UpgradeFromSequence = 30
-
-	if err := base.CheckSecurityAgainst(prev); err != nil {
-		t.Fatalf("valid security patch failed: %v", err)
-	}
-
-	cases := []struct {
-		name   string
-		mutate func(m *release.Manifest)
-	}{
-		{
-			name: "different channel",
-			mutate: func(m *release.Manifest) {
-				m.Channel = release.ChannelBeta
-			},
-		},
-		{
-			name: "equal sequence",
-			mutate: func(m *release.Manifest) {
-				m.Sequence = prev.Sequence
-			},
-		},
-		{
-			name: "lower sequence",
-			mutate: func(m *release.Manifest) {
-				m.Sequence = prev.Sequence - 1
-			},
-		},
-		{
-			name: "different minor",
-			mutate: func(m *release.Manifest) {
-				m.Version = "1.5.1"
-			},
-		},
-		{
-			name: "same patch version",
-			mutate: func(m *release.Manifest) {
-				m.Version = "1.4.1"
-			},
-		},
-		{
-			name: "raises updater",
-			mutate: func(m *release.Manifest) {
-				m.Requires.Updater = prev.Requires.Updater + 1
-			},
-		},
-		{
-			name: "raises crd_revision",
-			mutate: func(m *release.Manifest) {
-				m.Requires.CRDRevision = prev.Requires.CRDRevision + 1
-			},
-		},
-		{
-			name: "raises config_schema",
-			mutate: func(m *release.Manifest) {
-				m.Requires.ConfigSchema = prev.Requires.ConfigSchema + 1
-			},
-		},
-		{
-			name: "raises upgrade_from_sequence",
-			mutate: func(m *release.Manifest) {
-				m.Requires.UpgradeFromSequence = prev.Requires.UpgradeFromSequence + 1
-			},
-		},
-		{
-			name: "raises module",
-			mutate: func(m *release.Manifest) {
-				m.Requires.Module = "1.2.1"
-			},
-		},
-		{
-			name: "raises kubernetes",
-			mutate: func(m *release.Manifest) {
-				m.Requires.Kubernetes = "1.31"
-			},
-		},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			next := base
-			tc.mutate(&next)
-			if err := next.CheckSecurityAgainst(prev); !errors.Is(err, release.ErrInvalidSecurityRelease) {
-				t.Fatalf("CheckSecurityAgainst = %v, want ErrInvalidSecurityRelease", err)
+func TestMigrationsAndJobStepsAreValidAtAnyVersion(t *testing.T) {
+	m := mustLoadFeatureManifest(t)
+	for _, version := range []string{"1.4.2", "1.5.0", "2.0.0", "1.4.3-rc.1"} {
+		for _, kind := range []string{"", "feature", "security"} {
+			m.Version, m.Kind = version, kind
+			if err := m.Validate(); err != nil {
+				t.Errorf("Validate(version %q, kind %q) = %v", version, kind, err)
 			}
-		})
+		}
 	}
-
-	t.Run("adds module requirement where previous had none", func(t *testing.T) {
-		prevNoMod := prev
-		prevNoMod.Requires.Module = ""
-		if err := base.CheckSecurityAgainst(prevNoMod); !errors.Is(err, release.ErrInvalidSecurityRelease) {
-			t.Fatalf("CheckSecurityAgainst = %v, want ErrInvalidSecurityRelease", err)
-		}
-	})
-
-	t.Run("adds kubernetes requirement where previous had none", func(t *testing.T) {
-		prevNoKube := prev
-		prevNoKube.Requires.Kubernetes = ""
-		if err := base.CheckSecurityAgainst(prevNoKube); !errors.Is(err, release.ErrInvalidSecurityRelease) {
-			t.Fatalf("CheckSecurityAgainst = %v, want ErrInvalidSecurityRelease", err)
-		}
-	})
-
-	t.Run("feature release is allowed to raise requires", func(t *testing.T) {
-		feat := mustLoadManifest(t, "testdata/valid_feature.json")
-		feat.Requires.Updater = 2
-		if err := feat.CheckSecurityAgainst(prev); err != nil {
-			t.Fatalf("feature CheckSecurityAgainst unexpected error: %v", err)
-		}
-	})
 }
 
 func TestBuildMetadataForbiddenEverywhere(t *testing.T) {
-	base := mustLoadManifest(t, "testdata/valid_feature.json")
+	base := mustLoadFeatureManifest(t)
 
 	t.Run("manifest version", func(t *testing.T) {
 		m := base
@@ -237,7 +131,7 @@ func TestBuildMetadataForbiddenEverywhere(t *testing.T) {
 }
 
 func TestComponentsAndImagesByModule(t *testing.T) {
-	m := mustLoadManifest(t, "testdata/valid_feature.json")
+	m := mustLoadFeatureManifest(t)
 
 	baseComps := m.ComponentsByModule(release.ModuleBase)
 	if len(baseComps) != 3 {
@@ -283,7 +177,7 @@ func TestStrictJSONEdgeCases(t *testing.T) {
 	}
 
 	t.Run("duplicate map key in rollout", func(t *testing.T) {
-		raw := []byte(`{"schema":1,"version":"1.4.0","sequence":1,"channel":"dev","kind":"feature","source":{"repo":"allodium-co/dataplane","tag":"v1.4.0","commit":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"requires":{"updater":1},"components":[{"name":"compute","module":"base","namespace":"compute","images":[{"name":"allodium-agent","digest":"sha256:abababababababababababababababababababababababababababababababab","origin":"first-party"}]}],"rollout":{"ring_delay_hours":{"early":0,"early":48}}}`)
+		raw := []byte(`{"schema":1,"version":"1.4.0","sequence":1,"channel":"dev","source":{"repo":"allodium-co/dataplane","tag":"v1.4.0","commit":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"requires":{"updater":1},"components":[{"name":"compute","module":"base","namespace":"compute","images":[{"name":"allodium-agent","digest":"sha256:abababababababababababababababababababababababababababababababab","origin":"first-party"}]}],"rollout":{"ring_delay_hours":{"early":0,"early":48}}}`)
 		if _, err := release.ParseManifest(raw); !errors.Is(err, release.ErrDuplicateKey) {
 			t.Fatalf("duplicate map key err = %v, want ErrDuplicateKey", err)
 		}
@@ -318,15 +212,6 @@ func TestEnumRoundTripAndRejection(t *testing.T) {
 	}
 	if _, err := release.ParseChannel("alpha"); !errors.Is(err, release.ErrUnknownChannel) {
 		t.Errorf("ParseChannel(alpha) = %v, want ErrUnknownChannel", err)
-	}
-
-	for _, k := range release.AllKinds() {
-		if got, err := release.ParseKind(k.String()); err != nil || got != k {
-			t.Errorf("ParseKind(%q) = (%q, %v)", k, got, err)
-		}
-	}
-	if _, err := release.ParseKind("hotfix"); !errors.Is(err, release.ErrUnknownKind) {
-		t.Errorf("ParseKind(hotfix) = %v, want ErrUnknownKind", err)
 	}
 
 	for _, d := range release.AllDisruptions() {
@@ -375,11 +260,11 @@ func TestEnumRoundTripAndRejection(t *testing.T) {
 	}
 }
 
-func mustLoadManifest(t *testing.T, path string) release.Manifest {
+func mustLoadFeatureManifest(t *testing.T) release.Manifest {
 	t.Helper()
-	m, err := release.ParseManifest(mustReadFile(t, path))
+	m, err := release.ParseManifest(mustReadFile(t, "testdata/valid_feature.json"))
 	if err != nil {
-		t.Fatalf("ParseManifest(%s): %v", path, err)
+		t.Fatalf("ParseManifest(valid_feature.json): %v", err)
 	}
 	return m
 }

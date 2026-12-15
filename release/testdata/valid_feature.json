@@ -3,7 +3,6 @@
   "version": "1.4.0",
   "sequence": 36,
   "channel": "beta",
-  "kind": "feature",
   "disruption": "queries",
   "summary": "Add Polaris schema upgrade and Spark Connect update",
   "source": {

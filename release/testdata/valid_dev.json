@@ -3,7 +3,6 @@
   "version": "0.0.0-dev.1797110400",
   "sequence": 1,
   "channel": "dev",
-  "kind": "feature",
   "disruption": "none",
   "source": {
     "repo": "allodium-co/dataplane",

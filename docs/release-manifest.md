@@ -15,7 +15,7 @@ folding).
 `release`'s `TestReleaseManifestDocMatchesTheTypes` keeps this page in step with
 every exported struct's JSON fields and every enum's allowed values.
 
-## Ordering, versioning, and security rules
+## Ordering, versioning, and migration rules
 
 - **Global, unique `sequence`:** `sequence` is a strictly positive integer
   that is global across all channels (`stable`, `beta`, `dev`) and unique — no
@@ -25,14 +25,14 @@ every exported struct's JSON fields and every enum's allowed values.
 - **No build metadata in versions:** every semantic version field accepts
   `MAJOR.MINOR.PATCH[-prerelease]` with no leading `v` and forbids `+build`
   metadata so distinct version strings never tie under semver ordering.
-- **Security releases:** `kind: "security"` is valid only on a non-prerelease
-  patch version (`PATCH > 0`, no `-prerelease`) with zero declared migrations
-  and zero `job` steps (preventing hidden migrations). Against a previous
-  release (`Manifest.CheckSecurityAgainst`), a security release must stay on
-  the same `channel`, carry a strictly higher `sequence`, stay on the same
-  `MAJOR.MINOR` with a strictly higher `PATCH`, and must not raise any field in
-  `requires` (`updater`, `module`, `crd_revision`, `config_schema`,
-  `kubernetes`, or `upgrade_from_sequence`).
+- **Pending migrations:** `Manifest.PendingMigrations(installed)` returns the
+  migrations an install does not have yet, in manifest order. The caller states
+  what it knows about the install:
+  - `release.FreshInstall()`: nothing is installed, so nothing is pending.
+  - `release.KnownInstall(manifest)`: the migrations whose `id` is not in the
+    installed manifest are pending.
+  - `release.UnknownInstall()`, also the zero value of `release.Installed`:
+    every migration is pending.
 - **Fail-closed updater check:** `ParseManifestForUpdater(raw, runningUpdater)`
   reads `schema` and `requires.updater` first (after rejecting duplicate keys
   and folded keys) and returns `release.ErrUpdaterTooOld` before strict schema
@@ -50,7 +50,7 @@ every exported struct's JSON fields and every enum's allowed values.
 | `version` | yes | Strict semantic version (`MAJOR.MINOR.PATCH[-prerelease]`, no leading `v`, no `+build`) |
 | `sequence` | yes | Strictly positive integer, global across all channels and unique, that orders releases and enforces anti-rollback |
 | `channel` | yes | Release channel (`release.Channel`) |
-| `kind` | yes | Release kind (`release.Kind`) |
+| `kind` | no | Ignored. Accepted because manifests that are already signed contain it; new manifests leave it out |
 | `disruption` | no | Expected operational disruption (`release.Disruption`) |
 | `advisories` | no | Advisory identifiers addressed by this release (unique, non-empty, no whitespace) |
 | `summary` | no | Human-readable summary of the release |
@@ -58,8 +58,8 @@ every exported struct's JSON fields and every enum's allowed values.
 | `requires` | yes | Minimum environment requirements (`release.Requirements`) |
 | `components` | yes | Non-empty list of platform components (`release.Component`) |
 | `modules` | no | Optional feature modules keyed by module name (`release.Module`); `base` is built-in and cannot be declared here |
-| `steps` | no | Ordered rollout steps replacing Helm hooks (`release.Step`); `job` steps are forbidden when `kind` is `security` |
-| `migrations` | no | Declared schema migrations (`release.Migration`); must be empty when `kind` is `security` |
+| `steps` | no | Ordered rollout steps replacing Helm hooks (`release.Step`) |
+| `migrations` | no | Every schema migration (`release.Migration`), including the ones earlier releases had |
 | `rollout` | no | Optional staged rollout delays by ring (`release.Rollout`) |
 
 ## `release.Source`
@@ -128,9 +128,15 @@ every exported struct's JSON fields and every enum's allowed values.
 
 ## `release.Migration`
 
+`PendingMigrations` compares migrations by `id` only, so it depends on two rules
+that validation cannot check:
+
+- The `id` must change when the migration's content changes.
+- A manifest lists every migration, including the ones earlier releases had.
+
 | Field | Required | Meaning |
 |---|---|---|
-| `id` | yes | Unique migration identifier recorded in the schema ledger |
+| `id` | yes | Unique migration identifier recorded in the schema ledger; must change when the migration's content changes |
 | `component` | yes | Component name declared in `Manifest.components` |
 | `database` | no | Logical database identifier targeted by the migration |
 | `job` | yes | Job name that executes the migration |
@@ -210,7 +216,6 @@ Canonical Sigsum proof path: `releases/<channel>/<version>.json.proof`
 | `version` | yes | Manifest semantic version (no leading `v`, no `+build`) |
 | `sequence` | yes | Manifest sequence (`>= 1`, global across channels and unique) |
 | `channel` | yes | Manifest channel (`release.Channel`) |
-| `kind` | yes | Manifest kind (`release.Kind`) |
 | `requires_updater` | yes | Minimum updater capability version (`>= 1`), matching `Manifest.requires.updater` |
 | `sigsum_proof` | no | Clean relative repository path to the Sigsum inclusion proof shipped beside the manifest |
 
@@ -221,13 +226,6 @@ Canonical Sigsum proof path: `releases/<channel>/<version>.json.proof`
 | `stable` | Production release channel |
 | `beta` | Pre-production release channel for early adopters and pilots |
 | `dev` | Local and development-root release channel |
-
-## `release.Kind`
-
-| Value | Meaning |
-|---|---|
-| `feature` | Ordinary release (minor, major, or patch with migrations or feature changes) |
-| `security` | Security patch release (patch version only, no migrations, no `job` steps, never raises `requires`) |
 
 ## `release.Disruption`
 

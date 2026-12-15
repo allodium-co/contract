@@ -9,7 +9,6 @@
     "version": "1.4.2",
     "sequence": 37,
     "channel": "stable",
-    "kind": "security",
     "requires_updater": 2,
     "sigsum_proof": "releases/stable/1.4.2.json.proof",
     "future_v2_flag": true

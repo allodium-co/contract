@@ -62,7 +62,7 @@ func (rl RevocationList) Validate() error {
 		}
 		seen[entry.Digest] = struct{}{}
 		if entry.Version != "" {
-			if _, err := parseSemVer(entry.Version); err != nil {
+			if err := validateSemVer(entry.Version); err != nil {
 				return fmt.Errorf("%w: entry %q version: %w", ErrInvalidRevocation, entry.Digest, err)
 			}
 		}
