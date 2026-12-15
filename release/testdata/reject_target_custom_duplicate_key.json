@@ -9,8 +9,7 @@
     "version": "1.4.2",
     "sequence": 37,
     "channel": "stable",
-    "kind": "feature",
-    "kind": "security",
+    "channel": "stable",
     "requires_updater": 1,
     "sigsum_proof": "releases/stable/1.4.2.json.proof"
   }

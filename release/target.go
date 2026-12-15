@@ -27,7 +27,6 @@ type TargetCustom struct {
 	Version         string  `json:"version"`
 	Sequence        int64   `json:"sequence"`
 	Channel         Channel `json:"channel"`
-	Kind            Kind    `json:"kind"`
 	RequiresUpdater int     `json:"requires_updater"`
 	SigsumProof     string  `json:"sigsum_proof,omitempty"`
 }
@@ -42,7 +41,7 @@ func TargetPath(channel Channel, version string) (string, error) {
 	if _, err := ParseChannel(string(channel)); err != nil {
 		return "", fmt.Errorf("%w: %w", ErrInvalidTarget, err)
 	}
-	if _, err := parseSemVer(version); err != nil {
+	if err := validateSemVer(version); err != nil {
 		return "", fmt.Errorf("%w: %w", ErrInvalidTarget, err)
 	}
 	return fmt.Sprintf("releases/%s/%s.json", channel, version), nil
@@ -77,7 +76,6 @@ func WrapTarget(rawManifest []byte) (Target, error) {
 			Version:         m.Version,
 			Sequence:        m.Sequence,
 			Channel:         m.Channel,
-			Kind:            m.Kind,
 			RequiresUpdater: m.Requires.Updater,
 		},
 	}, nil
@@ -153,8 +151,7 @@ func (c TargetCustom) Validate() error {
 	if c.Schema != CurrentSchemaVersion {
 		return fmt.Errorf("%w: got %d, supported %d", ErrUnsupportedSchema, c.Schema, CurrentSchemaVersion)
 	}
-	ver, err := parseSemVer(c.Version)
-	if err != nil {
+	if err := validateSemVer(c.Version); err != nil {
 		return fmt.Errorf("%w: custom.version: %w", ErrInvalidTarget, err)
 	}
 	if c.Sequence < 1 {
@@ -163,14 +160,8 @@ func (c TargetCustom) Validate() error {
 	if _, err := ParseChannel(string(c.Channel)); err != nil {
 		return fmt.Errorf("%w: custom.channel: %w", ErrInvalidTarget, err)
 	}
-	if _, err := ParseKind(string(c.Kind)); err != nil {
-		return fmt.Errorf("%w: custom.kind: %w", ErrInvalidTarget, err)
-	}
 	if c.RequiresUpdater < 1 {
 		return fmt.Errorf("%w: custom.requires_updater must be at least 1, got %d", ErrInvalidTarget, c.RequiresUpdater)
-	}
-	if c.Kind == KindSecurity && (ver.Patch == 0 || ver.Prerelease != "") {
-		return fmt.Errorf("%w: security release %q must be a non-prerelease patch version", ErrInvalidSecurityRelease, c.Version)
 	}
 	if c.SigsumProof != "" && !isCleanRelativePath(c.SigsumProof) {
 		return fmt.Errorf("%w: custom.sigsum_proof %q must be a clean relative path", ErrInvalidTarget, c.SigsumProof)
@@ -262,9 +253,6 @@ func (t Target) Unwrap(rawManifest []byte) (Manifest, error) {
 	}
 	if m.Channel != t.Custom.Channel {
 		return Manifest{}, fmt.Errorf("%w: manifest channel %q does not match target %q", ErrTargetMismatch, m.Channel, t.Custom.Channel)
-	}
-	if m.Kind != t.Custom.Kind {
-		return Manifest{}, fmt.Errorf("%w: manifest kind %q does not match target %q", ErrTargetMismatch, m.Kind, t.Custom.Kind)
 	}
 	if m.Requires.Updater != t.Custom.RequiresUpdater {
 		return Manifest{}, fmt.Errorf("%w: manifest requires.updater %d does not match target %d", ErrTargetMismatch, m.Requires.Updater, t.Custom.RequiresUpdater)

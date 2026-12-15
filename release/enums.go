@@ -38,40 +38,6 @@ func ParseChannel(s string) (Channel, error) {
 	return c, nil
 }
 
-type Kind string
-
-const (
-	KindFeature  Kind = "feature"
-	KindSecurity Kind = "security"
-)
-
-func AllKinds() []Kind {
-	return []Kind{
-		KindFeature,
-		KindSecurity,
-	}
-}
-
-func (k Kind) Valid() bool {
-	switch k {
-	case KindFeature, KindSecurity:
-		return true
-	}
-	return false
-}
-
-func (k Kind) String() string {
-	return string(k)
-}
-
-func ParseKind(s string) (Kind, error) {
-	k := Kind(s)
-	if !k.Valid() {
-		return "", fmt.Errorf("%w: %q", ErrUnknownKind, s)
-	}
-	return k, nil
-}
-
 type Disruption string
 
 const (

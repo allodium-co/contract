@@ -16,7 +16,7 @@ import (
 func TestValidManifestGoldensRoundTrip(t *testing.T) {
 	files := []string{
 		"testdata/valid_feature.json",
-		"testdata/valid_security.json",
+		"testdata/valid_patch.json",
 		"testdata/valid_dev.json",
 	}
 	for _, f := range files {
@@ -56,10 +56,10 @@ func TestValidTargetGoldenRoundTripAndUnwrap(t *testing.T) {
 	}
 	assertJSONRoundTrip(t, "testdata/valid_target.json", rawTarget, target)
 
-	rawManifest := mustReadFile(t, "testdata/valid_security.json")
+	rawManifest := mustReadFile(t, "testdata/valid_patch.json")
 	m, err := target.Unwrap(rawManifest)
 	if err != nil {
-		t.Fatalf("Unwrap(valid_security.json): %v", err)
+		t.Fatalf("Unwrap(valid_patch.json): %v", err)
 	}
 	if m.Version != "1.4.2" || m.Sequence != 37 {
 		t.Fatalf("unwrapped manifest = (%q, %d), want (1.4.2, 37)", m.Version, m.Sequence)
@@ -75,9 +75,48 @@ func TestValidTargetGoldenRoundTripAndUnwrap(t *testing.T) {
 	}
 }
 
+func TestSignedStagingReleasesWithKindStillParse(t *testing.T) {
+	var metadata struct {
+		Signed struct {
+			Targets map[string]map[string]any `json:"targets"`
+		} `json:"signed"`
+	}
+	if err := json.Unmarshal(mustReadFile(t, "testdata/staging/targets.json"), &metadata); err != nil {
+		t.Fatalf("decode staging targets metadata: %v", err)
+	}
+	if len(metadata.Signed.Targets) != 3 {
+		t.Fatalf("staging targets = %d, want 3", len(metadata.Signed.Targets))
+	}
+	for path, signed := range metadata.Signed.Targets {
+		t.Run(filepath.Base(path), func(t *testing.T) {
+			custom, ok := signed["custom"].(map[string]any)
+			if !ok || custom["kind"] != "feature" {
+				t.Fatalf("staging target custom = %v, want kind feature", signed["custom"])
+			}
+			signed["path"] = path
+			rawTarget, err := json.Marshal(signed)
+			if err != nil {
+				t.Fatalf("marshal staging target: %v", err)
+			}
+			target, err := release.ParseTargetForUpdater(rawTarget, 1)
+			if err != nil {
+				t.Fatalf("ParseTargetForUpdater: %v", err)
+			}
+			rawManifest := mustReadFile(t, filepath.Join("testdata/staging", filepath.Base(path)))
+			m, err := target.Unwrap(rawManifest)
+			if err != nil {
+				t.Fatalf("Unwrap: %v", err)
+			}
+			if m.Kind != "feature" {
+				t.Fatalf("kind = %q, want the signed value", m.Kind)
+			}
+			assertJSONRoundTrip(t, path, rawManifest, m)
+		})
+	}
+}
+
 func TestValidGoldensCoverAllEnums(t *testing.T) {
 	seenChannels := map[release.Channel]bool{}
-	seenKinds := map[release.Kind]bool{}
 	seenDisruptions := map[release.Disruption]bool{}
 	seenOrigins := map[release.ImageOrigin]bool{}
 	seenStepKinds := map[release.StepKind]bool{}
@@ -86,7 +125,7 @@ func TestValidGoldensCoverAllEnums(t *testing.T) {
 
 	for _, f := range []string{
 		"testdata/valid_feature.json",
-		"testdata/valid_security.json",
+		"testdata/valid_patch.json",
 		"testdata/valid_dev.json",
 	} {
 		m, err := release.ParseManifest(mustReadFile(t, f))
@@ -94,7 +133,6 @@ func TestValidGoldensCoverAllEnums(t *testing.T) {
 			t.Fatalf("ParseManifest(%s): %v", f, err)
 		}
 		seenChannels[m.Channel] = true
-		seenKinds[m.Kind] = true
 		seenDisruptions[m.Disruption] = true
 		for _, c := range m.Components {
 			for _, img := range c.Images {
@@ -117,11 +155,6 @@ func TestValidGoldensCoverAllEnums(t *testing.T) {
 	for _, ch := range release.AllChannels() {
 		if !seenChannels[ch] {
 			t.Errorf("valid goldens do not cover channel %q", ch)
-		}
-	}
-	for _, k := range release.AllKinds() {
-		if !seenKinds[k] {
-			t.Errorf("valid goldens do not cover kind %q", k)
 		}
 	}
 	for _, d := range release.AllDisruptions() {
@@ -170,16 +203,10 @@ func TestRejectionGoldens(t *testing.T) {
 		{"reject_updater_too_old.json", "manifest_updater1_valid", release.ErrUpdaterTooOld},
 		{"reject_updater_too_old_with_unknown_field.json", "manifest_updater1", release.ErrUpdaterTooOld},
 		{"reject_updater_too_old_with_future_schema.json", "manifest_updater1", release.ErrUpdaterTooOld},
-		{"reject_security_minor.json", "manifest", release.ErrInvalidSecurityRelease},
-		{"reject_security_major.json", "manifest", release.ErrInvalidSecurityRelease},
-		{"reject_security_prerelease.json", "manifest", release.ErrInvalidSecurityRelease},
-		{"reject_security_with_migrations.json", "manifest", release.ErrInvalidSecurityRelease},
-		{"reject_security_with_job_step.json", "manifest", release.ErrInvalidSecurityRelease},
 		{"reject_invalid_sequence.json", "manifest", release.ErrInvalidManifest},
 		{"reject_invalid_version.json", "manifest", release.ErrInvalidManifest},
 		{"reject_version_build_metadata.json", "manifest", release.ErrInvalidManifest},
 		{"reject_invalid_channel.json", "manifest", release.ErrUnknownChannel},
-		{"reject_invalid_kind.json", "manifest", release.ErrUnknownKind},
 		{"reject_invalid_disruption.json", "manifest", release.ErrUnknownDisruption},
 		{"reject_invalid_source_commit.json", "manifest", release.ErrInvalidManifest},
 		{"reject_image_tag_not_digest.json", "manifest", release.ErrInvalidManifest},
@@ -214,7 +241,6 @@ func TestRejectionGoldens(t *testing.T) {
 		{"reject_target_missing_sha256.json", "target", release.ErrInvalidTarget},
 		{"reject_target_missing_requires_updater.json", "target", release.ErrInvalidTarget},
 		{"reject_target_updater_too_old_future_schema.json", "target_updater1", release.ErrUpdaterTooOld},
-		{"reject_target_security_minor.json", "target", release.ErrInvalidSecurityRelease},
 		{"reject_target_unknown_field.json", "target", release.ErrUnknownField},
 		{"reject_target_custom_duplicate_key.json", "target", release.ErrDuplicateKey},
 		{"reject_target_custom_unicode_folded_key.json", "target", release.ErrUnknownField},

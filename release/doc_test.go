@@ -61,7 +61,6 @@ func TestReleaseManifestDocMatchesTheTypes(t *testing.T) {
 	}
 
 	assertEnumDoc(t, doc, "release.Channel", toStrings(release.AllChannels()))
-	assertEnumDoc(t, doc, "release.Kind", toStrings(release.AllKinds()))
 	assertEnumDoc(t, doc, "release.Disruption", toStrings(release.AllDisruptions()))
 	assertEnumDoc(t, doc, "release.ImageOrigin", toStrings(release.AllImageOrigins()))
 	assertEnumDoc(t, doc, "release.StepKind", toStrings(release.AllStepKinds()))

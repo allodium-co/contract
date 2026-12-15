@@ -65,7 +65,7 @@ func TestWrapAndUnwrapTarget(t *testing.T) {
 
 func TestTargetCustomExtensibilityAndStrictCanonicalKeys(t *testing.T) {
 	t.Run("unknown additive fields are accepted in TargetCustom", func(t *testing.T) {
-		raw := []byte(`{"schema":1,"version":"1.4.2","sequence":37,"channel":"stable","kind":"security","requires_updater":1,"sigsum_proof":"releases/stable/1.4.2.json.proof","future_note":{"rollout":"canary"}}`)
+		raw := []byte(`{"schema":1,"version":"1.4.2","sequence":37,"channel":"stable","requires_updater":1,"sigsum_proof":"releases/stable/1.4.2.json.proof","future_note":{"rollout":"canary"}}`)
 		c, err := release.ParseTargetCustom(raw)
 		if err != nil {
 			t.Fatalf("ParseTargetCustom with additive field failed: %v", err)
@@ -76,7 +76,7 @@ func TestTargetCustomExtensibilityAndStrictCanonicalKeys(t *testing.T) {
 	})
 
 	t.Run("old updater skips future schema target custom via requires_updater", func(t *testing.T) {
-		raw := []byte(`{"schema":2,"version":"2.0.0","sequence":90,"channel":"stable","kind":"feature","requires_updater":2,"future_field":true}`)
+		raw := []byte(`{"schema":2,"version":"2.0.0","sequence":90,"channel":"stable","requires_updater":2,"future_field":true}`)
 		if _, err := release.ParseTargetCustomForUpdater(raw, 1); !errors.Is(err, release.ErrUpdaterTooOld) {
 			t.Fatalf("ParseTargetCustomForUpdater(1) = %v, want ErrUpdaterTooOld", err)
 		}
@@ -86,18 +86,18 @@ func TestTargetCustomExtensibilityAndStrictCanonicalKeys(t *testing.T) {
 	})
 
 	t.Run("duplicate keys inside unknown additive object are rejected", func(t *testing.T) {
-		raw := []byte(`{"schema":1,"version":"1.4.2","sequence":37,"channel":"stable","kind":"security","requires_updater":1,"future_note":{"a":1,"a":2}}`)
+		raw := []byte(`{"schema":1,"version":"1.4.2","sequence":37,"channel":"stable","requires_updater":1,"future_note":{"a":1,"a":2}}`)
 		if _, err := release.ParseTargetCustom(raw); !errors.Is(err, release.ErrDuplicateKey) {
 			t.Fatalf("duplicate key in unknown nested object = %v, want ErrDuplicateKey", err)
 		}
 	})
 
 	t.Run("case-folded and unicode-folded known keys in TargetCustom are rejected", func(t *testing.T) {
-		caseFolded := []byte(`{"schema":1,"version":"1.4.2","SEQUENCE":37,"channel":"stable","kind":"security","requires_updater":1}`)
+		caseFolded := []byte(`{"schema":1,"version":"1.4.2","SEQUENCE":37,"channel":"stable","requires_updater":1}`)
 		if _, err := release.ParseTargetCustom(caseFolded); !errors.Is(err, release.ErrUnknownField) {
 			t.Fatalf("case-folded key = %v, want ErrUnknownField", err)
 		}
-		unicodeFolded := []byte("{\"schema\":1,\"version\":\"1.4.2\",\"sequence\":37,\"channel\":\"stable\",\"\u212aind\":\"security\",\"requires_updater\":1}")
+		unicodeFolded := []byte("{\"schema\":1,\"version\":\"1.4.2\",\"\u017fequence\":37,\"channel\":\"stable\",\"requires_updater\":1}")
 		if _, err := release.ParseTargetCustom(unicodeFolded); !errors.Is(err, release.ErrUnknownField) {
 			t.Fatalf("unicode-folded key = %v, want ErrUnknownField", err)
 		}

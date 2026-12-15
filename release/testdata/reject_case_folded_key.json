@@ -3,7 +3,6 @@
   "version": "1.4.2",
   "SEQUENCE": 37,
   "channel": "stable",
-  "kind": "security",
   "disruption": "sign-in",
   "advisories": [
     "ALLODIUM-2027-003"

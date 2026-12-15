@@ -7,9 +7,8 @@
   "custom": {
     "schema": 1,
     "version": "1.4.2",
-    "sequence": 37,
+    "ſequence": 37,
     "channel": "stable",
-    "Kind": "security",
     "requires_updater": 1,
     "sigsum_proof": "releases/stable/1.4.2.json.proof"
   }
