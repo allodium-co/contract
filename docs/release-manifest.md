@@ -59,7 +59,7 @@ every exported struct's JSON fields and every enum's allowed values.
 | `components` | yes | Non-empty list of platform components (`release.Component`) |
 | `modules` | no | Optional feature modules keyed by module name (`release.Module`); `base` is built-in and cannot be declared here |
 | `steps` | no | Ordered rollout steps replacing Helm hooks (`release.Step`) |
-| `migrations` | no | Declared schema migrations (`release.Migration`) |
+| `migrations` | no | Every schema migration (`release.Migration`), including the ones earlier releases had |
 | `rollout` | no | Optional staged rollout delays by ring (`release.Rollout`) |
 
 ## `release.Source`
@@ -128,9 +128,15 @@ every exported struct's JSON fields and every enum's allowed values.
 
 ## `release.Migration`
 
+`PendingMigrations` compares migrations by `id` only, so it depends on two rules
+that validation cannot check:
+
+- The `id` must change when the migration's content changes.
+- A manifest lists every migration, including the ones earlier releases had.
+
 | Field | Required | Meaning |
 |---|---|---|
-| `id` | yes | Unique migration identifier recorded in the schema ledger |
+| `id` | yes | Unique migration identifier recorded in the schema ledger; must change when the migration's content changes |
 | `component` | yes | Component name declared in `Manifest.components` |
 | `database` | no | Logical database identifier targeted by the migration |
 | `job` | yes | Job name that executes the migration |
